@@ -24,6 +24,10 @@ and this project adheres to [Semantic Versioning](https://semver.org/).
 <!-- next-header -->
 ## [Unreleased] - ReleaseDate
 
+### Fixes
+
+- *(usage)* Order groups containing positional arguments by their positional index
+
 ## [4.6.10] - 2026-11-24
 
 ### Performance

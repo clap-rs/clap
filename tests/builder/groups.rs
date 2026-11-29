@@ -160,6 +160,55 @@ For more information, try '--help'.
 }
 
 #[test]
+#[cfg(feature = "usage")]
+fn req_group_positional_order_help() {
+    let mut cmd = Command::new("prog")
+        .arg(Arg::new("first").required(true).value_name("FIRST"))
+        .arg(Arg::new("value").value_name("VALUE"))
+        .arg(Arg::new("path").long("path").value_name("PATH"))
+        .group(
+            ArgGroup::new("input")
+                .args(["value", "path"])
+                .required(true),
+        );
+
+    assert_eq!(
+        cmd.render_usage().to_string(),
+        "Usage: prog <FIRST> <VALUE|--path <PATH>>",
+    );
+}
+
+#[test]
+#[cfg(feature = "error-context")]
+fn req_group_positional_order_error() {
+    let cmd = Command::new("prog")
+        .arg(Arg::new("first").required(true).value_name("FIRST"))
+        .arg(Arg::new("value").value_name("VALUE"))
+        .arg(Arg::new("path").long("path").value_name("PATH"))
+        .group(
+            ArgGroup::new("input")
+                .args(["value", "path"])
+                .required(true),
+        );
+
+    utils::assert_output(
+        cmd,
+        "prog",
+        str![[r#"
+error: the following required arguments were not provided:
+  <FIRST>
+  <VALUE|--path <PATH>>
+
+Usage: prog <FIRST> <VALUE|--path <PATH>>
+
+For more information, try '--help'.
+
+"#]],
+        true,
+    );
+}
+
+#[test]
 #[cfg(feature = "error-context")]
 fn req_group_with_conflict_usage_string() {
     let cmd = Command::new("req_group")

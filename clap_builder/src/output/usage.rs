@@ -291,7 +291,7 @@ impl Usage<'_> {
             if self.cmd.find_group(req).is_some() {
                 let group_members = self.cmd.unroll_args_in_group(req);
                 let elem = self.cmd.format_group(req);
-                required_groups.insert(elem);
+                required_groups.insert((self.group_positional_index(&group_members), elem));
                 required_groups_members.extend(group_members);
             } else {
                 debug_assert!(self.cmd.find(req).is_some());
@@ -359,20 +359,37 @@ impl Usage<'_> {
             }
         }
 
+        let mut positional_usage = required_positionals
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, arg)| arg.map(|arg| (index, arg)))
+            .collect::<Vec<_>>();
         if !force_optional {
             for arg in required_opts {
                 styled.push_styled(&arg);
                 styled.push_str(" ");
             }
-            for arg in required_groups {
-                styled.push_styled(&arg);
-                styled.push_str(" ");
+            for (index, arg) in required_groups {
+                if let Some(index) = index {
+                    positional_usage.push((index, arg));
+                } else {
+                    styled.push_styled(&arg);
+                    styled.push_str(" ");
+                }
             }
         }
-        for arg in required_positionals.into_iter().flatten() {
+        positional_usage.sort_by_key(|(index, _)| *index);
+        for (_, arg) in positional_usage {
             styled.push_styled(&arg);
             styled.push_str(" ");
         }
+    }
+
+    fn group_positional_index(&self, members: &[Id]) -> Option<usize> {
+        members
+            .iter()
+            .filter_map(|id| self.cmd.find(id).and_then(|arg| arg.get_index()))
+            .min()
     }
 
     pub(crate) fn get_required_usage_from(
@@ -441,7 +458,7 @@ impl Usage<'_> {
                 }
 
                 let elem = self.cmd.format_group(req);
-                required_groups.insert(elem);
+                required_groups.insert((self.group_positional_index(&group_members), elem));
                 required_groups_members.extend(group_members);
             } else {
                 debug_assert!(self.cmd.find(req).is_some(), "`{req}` must exist");
@@ -483,8 +500,20 @@ impl Usage<'_> {
 
         let mut ret_val = Vec::new();
         ret_val.extend(required_opts);
-        ret_val.extend(required_groups);
-        for pos in required_positionals.into_iter().flatten() {
+        let mut positional_usage = required_positionals
+            .into_iter()
+            .enumerate()
+            .filter_map(|(index, arg)| arg.map(|arg| (index, arg)))
+            .collect::<Vec<_>>();
+        for (index, arg) in required_groups {
+            if let Some(index) = index {
+                positional_usage.push((index, arg));
+            } else {
+                ret_val.push(arg);
+            }
+        }
+        positional_usage.sort_by_key(|(index, _)| *index);
+        for (_, pos) in positional_usage {
             ret_val.push(pos);
         }
 
