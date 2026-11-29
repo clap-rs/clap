@@ -416,6 +416,35 @@ fn update_subcommands_explicit_required() {
 }
 
 #[test]
+fn update_optional_subcommand_not_specified() {
+    #[derive(Parser, PartialEq, Eq, Debug)]
+    struct Log {
+        #[command(subcommand)]
+        action: Option<Action>,
+        #[arg(long)]
+        limit: Option<usize>,
+    }
+
+    #[derive(Subcommand, PartialEq, Eq, Debug)]
+    enum Action {
+        Prune,
+    }
+
+    let mut log = Log::try_parse_from(["log", "--limit", "0"]).unwrap();
+    assert!(log.action.is_none());
+    assert_eq!(log.limit, Some(0));
+
+    log.try_update_from(["log", "--limit", "1"]).unwrap();
+    assert!(log.action.is_none());
+    assert_eq!(log.limit, Some(1));
+
+    // A subcommand provided by the update is still picked up
+    log.try_update_from(["log", "prune"]).unwrap();
+    assert_eq!(log.action, Some(Action::Prune));
+    assert_eq!(log.limit, Some(1));
+}
+
+#[test]
 fn update_sub_subcommands() {
     #[derive(Parser, PartialEq, Eq, Debug)]
     enum Opt {
