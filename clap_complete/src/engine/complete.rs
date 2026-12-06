@@ -79,7 +79,9 @@ pub fn complete(
             is_escaped = true;
         } else if opt_allows_hyphen(&current_state, &arg) {
             match current_state {
-                ParseState::Opt((opt, count)) => next_state = parse_opt_value(opt, count),
+                ParseState::Opt((opt, count)) => {
+                    next_state = parse_opt_value(opt, count, arg.to_value_os());
+                }
                 _ => unreachable!("else branch is only reachable in Opt state"),
             }
         } else if let Some((flag, value)) = arg.to_long() {
@@ -95,7 +97,7 @@ pub fn complete(
                 });
 
                 if let Some(opt) = opt {
-                    if opt.get_num_args().expect("built").takes_values() && value.is_none() {
+                    if opt_takes_next_value(opt) && value.is_none() {
                         next_state = ParseState::Opt((opt, 1));
                     };
                 } else if pos_allows_hyphen(current_cmd, pos_index) {
@@ -106,7 +108,7 @@ pub fn complete(
         } else if let Some(short) = arg.to_short() {
             let (_, takes_value_opt, mut short) = parse_shortflags(current_cmd, short);
             if let Some(opt) = takes_value_opt {
-                if short.next_value_os().is_none() {
+                if opt_takes_next_value(opt) && short.next_value_os().is_none() {
                     next_state = ParseState::Opt((opt, 1));
                 }
             } else if pos_allows_hyphen(current_cmd, pos_index) {
@@ -119,7 +121,9 @@ pub fn complete(
                     (next_state, pos_index) =
                         parse_positional(current_cmd, pos_index, is_escaped, current_state);
                 }
-                ParseState::Opt((opt, count)) => next_state = parse_opt_value(opt, count),
+                ParseState::Opt((opt, count)) => {
+                    next_state = parse_opt_value(opt, count, arg.to_value_os());
+                }
             }
         }
     }
@@ -710,8 +714,19 @@ fn parse_positional<'a>(
     }
 }
 
+/// Whether the option takes its value from the next word
+///
+/// Like the parser, an option whose value requires `=` never does.
+fn opt_takes_next_value(opt: &clap::Arg) -> bool {
+    opt.get_num_args().expect("built").takes_values() && !opt.is_require_equals_set()
+}
+
 /// Parse optional flag argument. Return new state
-fn parse_opt_value(opt: &clap::Arg, count: usize) -> ParseState<'_> {
+fn parse_opt_value<'a>(opt: &'a clap::Arg, count: usize, value: &OsStr) -> ParseState<'a> {
+    // Like the parser, the value terminator ends the option's values
+    if opt.get_value_terminator().is_some_and(|t| value == t) {
+        return ParseState::ValueDone;
+    }
     let range = opt.get_num_args().expect("built");
     let max = range.max_values();
     if count < max {

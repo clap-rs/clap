@@ -315,6 +315,56 @@ lint
 }
 
 #[test]
+fn suggest_subcommand_after_finished_option() {
+    let mut cmd = Command::new("dynamic")
+        .arg(
+            clap::Arg::new("color")
+                .short('c')
+                .long("color")
+                .num_args(0..=1)
+                .require_equals(true)
+                .default_missing_value("always"),
+        )
+        .arg(
+            clap::Arg::new("include")
+                .long("include")
+                .num_args(1..)
+                .value_terminator("END"),
+        )
+        .subcommand(Command::new("dev"))
+        .subcommand(
+            Command::new("run").arg(clap::Arg::new("task").value_parser(["review", "lint"])),
+        );
+
+    assert_data_eq!(
+        complete!(cmd, "--color run [TAB]"),
+        snapbox::str![[r#"
+review
+lint
+--help	Print help
+"#]],
+    );
+
+    assert_data_eq!(
+        complete!(cmd, "-c run [TAB]"),
+        snapbox::str![[r#"
+review
+lint
+--help	Print help
+"#]],
+    );
+
+    assert_data_eq!(
+        complete!(cmd, "--include src END run [TAB]"),
+        snapbox::str![[r#"
+review
+lint
+--help	Print help
+"#]],
+    );
+}
+
+#[test]
 fn suggest_multiple_positional_after_escape() {
     let mut cmd =
         Command::new("exhaustive").arg(clap::Arg::new("hello-world").num_args(0..).value_parser([
