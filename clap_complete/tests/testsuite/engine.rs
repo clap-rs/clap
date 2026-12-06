@@ -284,9 +284,23 @@ goodbye-world
 }
 
 #[test]
-fn suggest_after_option_value_matching_subcommand() {
+fn suggest_subcommand_after_option() {
     let mut cmd = Command::new("dynamic")
         .arg(clap::Arg::new("dir").short('C').long("dir"))
+        .arg(
+            clap::Arg::new("color")
+                .short('c')
+                .long("color")
+                .num_args(0..=1)
+                .require_equals(true)
+                .default_missing_value("always"),
+        )
+        .arg(
+            clap::Arg::new("include")
+                .long("include")
+                .num_args(1..)
+                .value_terminator("END"),
+        )
         .subcommand(Command::new("dev"))
         .subcommand(
             Command::new("run").arg(clap::Arg::new("task").value_parser(["review", "lint"])),
@@ -309,32 +323,6 @@ lint
 --help	Print help
 "#]],
     );
-
-    let mut cmd = cmd.subcommand_precedence_over_arg(true);
-    assert_data_eq!(complete!(cmd, "-C dev run [TAB]"), snapbox::str!["--help	Print help"]);
-}
-
-#[test]
-fn suggest_subcommand_after_finished_option() {
-    let mut cmd = Command::new("dynamic")
-        .arg(
-            clap::Arg::new("color")
-                .short('c')
-                .long("color")
-                .num_args(0..=1)
-                .require_equals(true)
-                .default_missing_value("always"),
-        )
-        .arg(
-            clap::Arg::new("include")
-                .long("include")
-                .num_args(1..)
-                .value_terminator("END"),
-        )
-        .subcommand(Command::new("dev"))
-        .subcommand(
-            Command::new("run").arg(clap::Arg::new("task").value_parser(["review", "lint"])),
-        );
 
     assert_data_eq!(
         complete!(cmd, "--color run [TAB]"),
@@ -362,6 +350,9 @@ lint
 --help	Print help
 "#]],
     );
+
+    let mut cmd = cmd.subcommand_precedence_over_arg(true);
+    assert_data_eq!(complete!(cmd, "-C dev run [TAB]"), snapbox::str!["--help	Print help"]);
 }
 
 #[test]
