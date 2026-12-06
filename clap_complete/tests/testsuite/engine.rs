@@ -284,6 +284,23 @@ goodbye-world
 }
 
 #[test]
+fn suggest_after_option_value_matching_subcommand() {
+    let mut cmd = Command::new("dynamic")
+        .arg(clap::Arg::new("dir").short('C').long("dir"))
+        .subcommand(Command::new("dev"))
+        .subcommand(
+            Command::new("run").arg(clap::Arg::new("task").value_parser(["review", "lint"])),
+        );
+
+    assert_data_eq!(complete!(cmd, "-C dev run [TAB]"), snapbox::str!["--help	Print help"]);
+
+    assert_data_eq!(complete!(cmd, "--dir run run [TAB]"), snapbox::str!["--help	Print help"]);
+
+    let mut cmd = cmd.subcommand_precedence_over_arg(true);
+    assert_data_eq!(complete!(cmd, "-C dev run [TAB]"), snapbox::str!["--help	Print help"]);
+}
+
+#[test]
 fn suggest_multiple_positional_after_escape() {
     let mut cmd =
         Command::new("exhaustive").arg(clap::Arg::new("hello-world").num_args(0..).value_parser([
