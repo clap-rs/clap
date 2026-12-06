@@ -292,9 +292,23 @@ fn suggest_after_option_value_matching_subcommand() {
             Command::new("run").arg(clap::Arg::new("task").value_parser(["review", "lint"])),
         );
 
-    assert_data_eq!(complete!(cmd, "-C dev run [TAB]"), snapbox::str!["--help	Print help"]);
+    assert_data_eq!(
+        complete!(cmd, "-C dev run [TAB]"),
+        snapbox::str![[r#"
+review
+lint
+--help	Print help
+"#]],
+    );
 
-    assert_data_eq!(complete!(cmd, "--dir run run [TAB]"), snapbox::str!["--help	Print help"]);
+    assert_data_eq!(
+        complete!(cmd, "--dir run run [TAB]"),
+        snapbox::str![[r#"
+review
+lint
+--help	Print help
+"#]],
+    );
 
     let mut cmd = cmd.subcommand_precedence_over_arg(true);
     assert_data_eq!(complete!(cmd, "-C dev run [TAB]"), snapbox::str!["--help	Print help"]);

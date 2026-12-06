@@ -59,11 +59,16 @@ pub fn complete(
             );
         }
 
-        if let Ok(value) = arg.to_value() {
-            if let Some(next_cmd) = current_cmd.find_subcommand(value) {
-                current_cmd = next_cmd;
-                pos_index = 1;
-                continue;
+        // Like the parser, fill a pending option value before looking up subcommands
+        let is_opt_value = matches!(current_state, ParseState::Opt(_))
+            && !current_cmd.is_subcommand_precedence_over_arg_set();
+        if !is_opt_value {
+            if let Ok(value) = arg.to_value() {
+                if let Some(next_cmd) = current_cmd.find_subcommand(value) {
+                    current_cmd = next_cmd;
+                    pos_index = 1;
+                    continue;
+                }
             }
         }
 
