@@ -1056,10 +1056,8 @@ Options:
           marchés d'exportation. Le café est souvent
           une contribution majeure aux exportations
           des régions productrices.
-  -h, --help
-          Print help
-  -V, --version
-          Print version
+  -h, --help         Print help
+  -V, --version      Print version
 
 "#]];
     utils::assert_output(cmd, "ctest --help", expected, false);
@@ -4809,6 +4807,44 @@ Options:
 
 "#]];
     utils::assert_output(cmd, "myprog --help", expected, false);
+}
+
+#[test]
+#[cfg(feature = "wrap_help")]
+fn next_line_help_per_arg() {
+    let cmd = Command::new("ctest")
+        .version("0.1")
+        .term_width(120)
+        .arg(
+            Arg::new("two")
+                .long("two")
+                .value_name("VALUE")
+                .help("arg one")
+                .action(ArgAction::Set)
+                .required(true)
+                .next_line_help(true),
+        )
+        .arg(
+            Arg::new("one")
+                .long("one")
+                .value_name("VALUE")
+                .help("arg two")
+                .action(ArgAction::Set)
+                .required(true),
+        );
+
+    let expected = str![[r#"
+Usage: ctest --two <VALUE> --one <VALUE>
+
+Options:
+      --two <VALUE>
+          arg one
+      --one <VALUE>  arg two
+  -h, --help         Print help
+  -V, --version      Print version
+
+"#]];
+    utils::assert_output(cmd, "ctest --help", expected, false);
 }
 
 #[test]
