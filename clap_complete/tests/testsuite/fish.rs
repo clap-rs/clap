@@ -190,6 +190,72 @@ fn subcommand_last() {
     );
 }
 
+fn special_possible_values_command(name: &'static str) -> clap::Command {
+    clap::Command::new(name).arg(clap::Arg::new("choice").long("choice").value_parser([
+        "plain",
+        "dq\"x",
+        "dollar$HOME",
+        r"back\slash",
+        "sq'x",
+        "pipe|x",
+        "semi;x",
+        "paren(x)",
+        "brace{a,b}",
+        "star*",
+        "~tilde",
+    ]))
+}
+
+#[test]
+fn special_possible_values() {
+    let name = "my-app";
+    let cmd = special_possible_values_command(name);
+    common::assert_matches(
+        snapbox::file!["../snapshots/special_possible_values.fish"],
+        clap_complete::shells::Fish,
+        cmd,
+        name,
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn complete_special_possible_values() {
+    let name = "my-app";
+    let mut cmd = special_possible_values_command(name);
+
+    let mut script = vec![];
+    clap_complete::generate(clap_complete::shells::Fish, &mut cmd, name, &mut script);
+
+    let testdir = snapbox::dir::DirRoot::mutable_temp().unwrap();
+    let script_path = testdir.path().unwrap().join("my-app.fish");
+    std::fs::write(&script_path, script).unwrap();
+
+    let Some(output) = std::process::Command::new("fish")
+        .arg("--no-config")
+        .arg("-c")
+        .arg(r#"source $argv[1] 2>&1; and complete -C 'my-app --choice '"#)
+        .arg(&script_path)
+        .current_dir(testdir.path().unwrap())
+        .output()
+        .ok()
+    else {
+        return;
+    };
+
+    let stdout = String::from_utf8_lossy(&output.stdout)
+        .replace(script_path.to_str().unwrap(), "[SCRIPT]");
+    let stdout = stdout
+        .lines()
+        .map(|line| line.split('\t').next().unwrap_or(line))
+        .collect::<Vec<_>>()
+        .join("\n");
+    snapbox::Assert::new()
+        .action_env(snapbox::assert::DEFAULT_ACTION_ENV)
+        .normalize_paths(false)
+        .eq(stdout, snapbox::str!["source: Error while reading file '[SCRIPT]'"]);
+}
+
 #[test]
 #[cfg(unix)]
 #[cfg(feature = "unstable-shell-tests")]
