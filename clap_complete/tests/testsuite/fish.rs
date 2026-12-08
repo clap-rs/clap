@@ -253,7 +253,19 @@ fn complete_special_possible_values() {
     snapbox::Assert::new()
         .action_env(snapbox::assert::DEFAULT_ACTION_ENV)
         .normalize_paths(false)
-        .eq(stdout, snapbox::str!["source: Error while reading file '[SCRIPT]'"]);
+        .eq(stdout, snapbox::str![[r#"
+back\slash
+brace{a,b}
+dollar$HOME
+dq"x
+paren(x)
+pipe|x
+plain
+semi;x
+sq'x
+star*
+~tilde
+"#]]);
 }
 
 #[test]

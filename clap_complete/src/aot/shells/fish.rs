@@ -52,17 +52,36 @@ impl Generator for Fish {
 }
 
 // Escape string inside single quotes
-fn escape_string(string: &str, escape_comma: bool) -> String {
-    let string = string.replace('\\', "\\\\").replace('\'', "\\'");
-    if escape_comma {
-        string.replace(',', "\\,")
-    } else {
-        string
+fn escape_string(string: &str) -> String {
+    string.replace('\\', "\\\\").replace('\'', "\\'")
+}
+
+/// Escape a possible value for the `-a "..."` argument list.
+///
+/// The value is escaped twice: once for the expansion fish does on the
+/// argument list when completing, and once more for the double-quoted string.
+fn escape_value(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for c in value.chars() {
+        match c {
+            '\\' => escaped.push_str(r"\\\\"),
+            '"' | '$' => {
+                escaped.push_str(r"\\\");
+                escaped.push(c);
+            }
+            '\'' | ',' | '(' | ')' | '{' | '}' | '[' | ']' | '*' | '?' | '~' | '%' | '#' | ';'
+            | '|' | '&' | '<' | '>' => {
+                escaped.push('\\');
+                escaped.push(c);
+            }
+            _ => escaped.push(c),
+        }
     }
+    escaped
 }
 
 fn escape_help(help: &builder::StyledStr) -> String {
-    escape_string(&help.to_string().replace('\n', " "), false)
+    escape_string(&help.to_string().replace('\n', " "))
 }
 
 fn escape_name(name: &str) -> String {
@@ -138,7 +157,7 @@ fn gen_fish_inner(
 
         if let Some(longs) = option.get_long_and_visible_aliases() {
             for long in longs {
-                template.push_str(format!(" -l {}", escape_string(long, false)).as_str());
+                template.push_str(format!(" -l {}", escape_string(long)).as_str());
             }
         }
 
@@ -163,7 +182,7 @@ fn gen_fish_inner(
 
         if let Some(longs) = flag.get_long_and_visible_aliases() {
             for long in longs {
-                template.push_str(format!(" -l {}", escape_string(long, false)).as_str());
+                template.push_str(format!(" -l {}", escape_string(long)).as_str());
             }
         }
 
@@ -233,7 +252,7 @@ fn gen_subcommand_helpers(
             if has_short {
                 optspecs.push('/');
             }
-            optspecs.push_str(&escape_string(long, false));
+            optspecs.push_str(&escape_string(long));
         }
 
         let is_an_option = option
@@ -295,7 +314,7 @@ fn value_completion(option: &Arg) -> String {
                     // and there is no command substitution or variable expansion resulting in unexpected errors
                     Some(format!(
                         "{}\\t'{}'",
-                        escape_string(value.get_name(), true).as_str(),
+                        escape_value(value.get_name()),
                         escape_help(value.get_help().unwrap_or_default())
                     ))
                 })
