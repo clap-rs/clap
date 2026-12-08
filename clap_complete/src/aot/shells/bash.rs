@@ -261,7 +261,7 @@ fn vals_for(o: &Arg) -> String {
             "$(compgen -W \"{}\" -- \"${{cur}}\")",
             vals.iter()
                 .filter(|pv| !pv.is_hide_set())
-                .map(|n| n.get_name())
+                .map(|n| escape_value(n.get_name()))
                 .collect::<Vec<_>>()
                 .join(" ")
         )
@@ -272,6 +272,28 @@ fn vals_for(o: &Arg) -> String {
     } else {
         String::from("$(compgen -f \"${cur}\")")
     }
+}
+
+/// Escape a possible value for the `compgen -W "..."` word list.
+///
+/// The value is escaped twice: once for the double-quoted string, and once
+/// more because `compgen` expands each word of the list again.
+fn escape_value(value: &str) -> String {
+    let mut escaped = String::with_capacity(value.len());
+    for c in value.chars() {
+        match c {
+            '\\' | '"' | '$' | '`' => {
+                escaped.push_str(r"\\\");
+                escaped.push(c);
+            }
+            '\'' | '~' | '{' | '}' | '*' | '?' | '[' | ']' => {
+                escaped.push_str(r"\\");
+                escaped.push(c);
+            }
+            _ => escaped.push(c),
+        }
+    }
+    escaped
 }
 
 fn all_options_for_path(cmd: &Command, path: &str) -> String {

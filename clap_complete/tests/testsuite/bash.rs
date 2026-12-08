@@ -258,7 +258,15 @@ printf '%s\n' "${COMPREPLY[@]}""#,
         .action_env(snapbox::assert::DEFAULT_ACTION_ENV)
         .normalize_paths(false)
         .eq(stdout.to_owned(), snapbox::str![[r#"
-syntax error: unexpected end of file
+plain
+dq"x
+dollar$HOME
+tick`whoami`
+back\slash
+sq'x
+~tilde
+brace{a,b}
+star*
 
 "#]]);
 }

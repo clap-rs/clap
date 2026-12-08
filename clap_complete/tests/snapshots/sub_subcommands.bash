@@ -206,11 +206,11 @@ _my__app() {
             fi
             case "${prev}" in
                 --config)
-                    COMPREPLY=($(compgen -W "Lest quotes, aren't escaped. Second to trigger display of options" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "Lest quotes, aren\\'t escaped. Second to trigger display of options" -- "${cur}"))
                     return 0
                     ;;
                 --flag)
-                    COMPREPLY=($(compgen -W "Test quotes ', without help. Second to trigger display of options" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "Test quotes \\', without help. Second to trigger display of options" -- "${cur}"))
                     return 0
                     ;;
                 *)

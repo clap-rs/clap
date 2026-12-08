@@ -30,7 +30,7 @@ _my__app() {
             fi
             case "${prev}" in
                 --choice)
-                    COMPREPLY=($(compgen -W "plain dq"x dollar$HOME tick`whoami` back\slash sq'x ~tilde brace{a,b} star*" -- "${cur}"))
+                    COMPREPLY=($(compgen -W "plain dq\\\"x dollar\\\$HOME tick\\\`whoami\\\` back\\\\slash sq\\'x \\~tilde brace\\{a,b\\} star\\*" -- "${cur}"))
                     return 0
                     ;;
                 *)
