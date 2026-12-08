@@ -191,6 +191,78 @@ fn subcommand_last() {
     );
 }
 
+fn special_possible_values_command(name: &'static str) -> clap::Command {
+    clap::Command::new(name).arg(clap::Arg::new("choice").long("choice").value_parser([
+        "plain",
+        "dq\"x",
+        "dollar$HOME",
+        "tick`whoami`",
+        r"back\slash",
+        "sq'x",
+        "~tilde",
+        "brace{a,b}",
+        "star*",
+    ]))
+}
+
+#[test]
+fn special_possible_values() {
+    let name = "my-app";
+    let cmd = special_possible_values_command(name);
+    common::assert_matches(
+        snapbox::file!["../snapshots/special_possible_values.bash"],
+        clap_complete::shells::Bash,
+        cmd,
+        name,
+    );
+}
+
+#[test]
+#[cfg(unix)]
+fn complete_special_possible_values() {
+    let name = "my-app";
+    let mut cmd = special_possible_values_command(name);
+
+    let mut script = vec![];
+    clap_complete::generate(clap_complete::shells::Bash, &mut cmd, name, &mut script);
+
+    let testdir = snapbox::dir::DirRoot::mutable_temp().unwrap();
+    let script_path = testdir.path().unwrap().join("my-app.bash");
+    std::fs::write(&script_path, script).unwrap();
+
+    let Some(output) = std::process::Command::new("bash")
+        .arg("-c")
+        .arg(
+            r#"source "$1" 2>&1 || exit
+COMP_WORDS=(my-app --choice "")
+COMP_CWORD=2
+_my__app my-app "" --choice 2>&1
+printf '%s\n' "${COMPREPLY[@]}""#,
+        )
+        .arg("bash")
+        .arg(&script_path)
+        .current_dir(testdir.path().unwrap())
+        .output()
+        .ok()
+    else {
+        return;
+    };
+
+    let stdout = String::from_utf8_lossy(&output.stdout);
+    let stdout = stdout
+        .rsplit_once("line ")
+        .and_then(|(_, rest)| rest.split_once(": "))
+        .map(|(_, message)| message)
+        .unwrap_or(&stdout);
+    snapbox::Assert::new()
+        .action_env(snapbox::assert::DEFAULT_ACTION_ENV)
+        .normalize_paths(false)
+        .eq(stdout.to_owned(), snapbox::str![[r#"
+syntax error: unexpected end of file
+
+"#]]);
+}
+
 #[test]
 #[cfg(unix)]
 fn sources_under_posix_mode_bash() {
