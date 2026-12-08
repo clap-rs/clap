@@ -493,7 +493,7 @@ fn is_number(arg: &str) -> bool {
     // Return true if this looks like an integer or a float where it's all
     // digits plus an optional single dot after some digits.
     //
-    // For floats allow forms such as `1.`, `1.2`, `1.2e10`, etc.
+    // For floats allow forms such as `1.`, `1.2`, `1.2e10`, `1.2e-10`, etc.
     let mut seen_dot = false;
     let mut position_of_e = None;
     for (i, c) in arg.as_bytes().iter().enumerate() {
@@ -509,14 +509,17 @@ fn is_number(arg: &str) -> bool {
             // character.
             b'e' | b'E' if position_of_e.is_none() && i > 0 => position_of_e = Some(i),
 
+            // Allow a sign directly after the exponent `e`/`E`.
+            b'+' | b'-' if position_of_e.map(|e| e + 1) == Some(i) => {}
+
             _ => return false,
         }
     }
 
-    // Disallow `-1e` which isn't a valid float since it doesn't actually have
-    // an exponent.
+    // Disallow `-1e` and `-1e-` which aren't valid floats since they don't
+    // actually have an exponent.
     match position_of_e {
-        Some(i) => i != arg.len() - 1,
+        Some(i) => !matches!(&arg[i + 1..], "" | "+" | "-"),
         None => true,
     }
 }

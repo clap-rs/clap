@@ -578,8 +578,16 @@ fn allow_negative_numbers_signed_exponent() {
                 .allow_negative_numbers(true),
         )
         .try_get_matches_from(vec!["negnum", "-1e-10", "-o", "-1.5E+3"]);
-    assert!(res.is_err());
-    assert_eq!(res.unwrap_err().kind(), ErrorKind::UnknownArgument);
+    assert!(res.is_ok(), "Error: {:?}", res.unwrap_err().kind());
+    let m = res.unwrap();
+    assert_eq!(
+        m.get_one::<String>("panum").map(|v| v.as_str()).unwrap(),
+        "-1e-10"
+    );
+    assert_eq!(
+        m.get_one::<String>("onum").map(|v| v.as_str()).unwrap(),
+        "-1.5E+3"
+    );
 }
 
 #[test]

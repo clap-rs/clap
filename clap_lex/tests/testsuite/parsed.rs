@@ -138,10 +138,7 @@ fn is_negative_number_with_signed_exponent() {
         assert_eq!(raw.next_os(&mut cursor), Some(OsStr::new("bin")));
         let next = raw.next(&mut cursor).unwrap();
 
-        assert!(
-            !next.is_negative_number(),
-            "`{number}` is classified as a number"
-        );
+        assert!(next.is_negative_number());
     }
 }
 
@@ -158,7 +155,8 @@ fn is_positive_number() {
 #[test]
 fn is_not_number() {
     for number in [
-        "--10.0", "-..", "-2..", "-e", "-1e", "-1e10.2", "-.2", "-E", "-1E", "-1E10.2",
+        "--10.0", "-..", "-2..", "-e", "-1e", "-1e10.2", "-.2", "-E", "-1E", "-1E10.2", "-1e-", "-1e+",
+        "-1e--2", "-1-2", "-1e2-3",
     ] {
         let raw = clap_lex::RawArgs::new(["bin", number]);
         let mut cursor = raw.cursor();
