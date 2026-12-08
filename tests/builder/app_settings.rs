@@ -568,6 +568,21 @@ fn allow_negative_numbers_success() {
 }
 
 #[test]
+fn allow_negative_numbers_signed_exponent() {
+    let res = Command::new("negnum")
+        .arg(Arg::new("panum").allow_negative_numbers(true))
+        .arg(
+            Arg::new("onum")
+                .short('o')
+                .action(ArgAction::Set)
+                .allow_negative_numbers(true),
+        )
+        .try_get_matches_from(vec!["negnum", "-1e-10", "-o", "-1.5E+3"]);
+    assert!(res.is_err());
+    assert_eq!(res.unwrap_err().kind(), ErrorKind::UnknownArgument);
+}
+
+#[test]
 fn allow_negative_numbers_fail() {
     let res = Command::new("negnum")
         .arg(Arg::new("panum").allow_negative_numbers(true))

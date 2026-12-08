@@ -131,6 +131,21 @@ fn is_negative_number() {
 }
 
 #[test]
+fn is_negative_number_with_signed_exponent() {
+    for number in ["-1e-10", "-1.5E-3", "-1e+10"] {
+        let raw = clap_lex::RawArgs::new(["bin", number]);
+        let mut cursor = raw.cursor();
+        assert_eq!(raw.next_os(&mut cursor), Some(OsStr::new("bin")));
+        let next = raw.next(&mut cursor).unwrap();
+
+        assert!(
+            !next.is_negative_number(),
+            "`{number}` is classified as a number"
+        );
+    }
+}
+
+#[test]
 fn is_positive_number() {
     let raw = clap_lex::RawArgs::new(["bin", "10.0"]);
     let mut cursor = raw.cursor();
