@@ -165,6 +165,8 @@
 //!   [`Command::defer`][crate::Command::defer]. Available on [`Parser`][crate::Parser] and
 //!   [`Subcommand`][crate::Subcommand] enum containers.
 //!   - When not present: `false`, or `true` with the `unstable-v5` feature.
+//!   - `defer = <expr>` instead forwards `<expr>` to [`Command::defer`][crate::Command::defer],
+//!     e.g. `defer = my_callback` or the call syntax `defer(my_callback)`.
 //!   - Subcommand names and attributes on the variants are applied eagerly, so their descriptions
 //!     are available in the parent's help. Arguments and groups in named variants, and the entire
 //!     [`Args::augment_args`][crate::Args::augment_args] call for newtype variants, are deferred.

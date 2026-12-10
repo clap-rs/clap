@@ -223,3 +223,25 @@ fn raw_defer() {
     cmd.build();
     assert_eq!(cmd.get_about().unwrap().to_string(), "From callback");
 }
+
+fn foo(cli: clap::Command) -> clap::Command {
+    cli.about("From callback")
+}
+
+#[test]
+fn defer_expr_forwarded() {
+    #[derive(Parser)]
+    #[command(defer = foo)]
+    struct Cli {}
+
+    #[derive(Parser)]
+    #[command(defer = crate::defer::foo)]
+    struct CliPath {}
+
+    for cmd in [Cli::command(), CliPath::command()] {
+        let mut cmd = cmd;
+        assert_eq!(cmd.get_about(), None);
+        cmd.build();
+        assert_eq!(cmd.get_about().unwrap().to_string(), "From callback");
+    }
+}

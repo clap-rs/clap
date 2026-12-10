@@ -843,8 +843,15 @@ impl Item {
                 }
 
                 Some(MagicAttrName::Defer) => {
-                    assert_attr_kind(attr, &[AttrKind::Command])?;
-                    self.defer = Some(Sp::new(attr.lit_bool_or_abort()?, attr.name.span()));
+                    if let Some(lit) = attr.lit_bool()? {
+                        assert_attr_kind(attr, &[AttrKind::Command])?;
+                        self.defer = Some(Sp::new(lit, attr.name.span()));
+                    } else {
+                        // `defer = <expr>` forwards to `Command::defer`, as it did
+                        // before the bool-literal magic attribute was introduced.
+                        let expr = attr.value_or_abort()?;
+                        self.push_method(*attr.kind.get(), attr.name.clone(), expr);
+                    }
                 }
 
                 None

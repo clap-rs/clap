@@ -83,14 +83,20 @@ impl ClapAttr {
         }
     }
 
-    pub(crate) fn lit_bool_or_abort(&self) -> Result<bool, syn::Error> {
+    pub(crate) fn lit_bool(&self) -> Result<Option<bool>, syn::Error> {
         let value = self.value_or_abort()?;
         match value {
             AttrValue::Expr(Expr::Lit(syn::ExprLit {
                 lit: syn::Lit::Bool(lit),
                 ..
-            })) => Ok(lit.value()),
-            _ => abort!(
+            })) => Ok(Some(lit.value())),
+            AttrValue::Expr(Expr::Lit(_)) => abort!(
+                self.name,
+                "attribute `{}` can only accept bool literals",
+                self.name
+            ),
+            AttrValue::Expr(_) => Ok(None),
+            AttrValue::Call(_) => abort!(
                 self.name,
                 "attribute `{}` can only accept bool literals",
                 self.name
