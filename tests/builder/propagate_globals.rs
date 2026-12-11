@@ -151,3 +151,16 @@ fn global_flag_2x_used_inner() {
     assert!(inner_can_access_flag(&m, true, 2));
     assert!(outer_can_access_flag(&m, true, 2));
 }
+
+#[test]
+fn deferred_subcommand_overrides_global_arg() {
+    let app = Command::new("myprog")
+        .arg(Arg::new("stage").long("stage").global(true))
+        .subcommand(Command::new("outer").defer(|cmd| {
+            cmd.arg(Arg::new("stage").long("stage").value_parser(clap::value_parser!(u32)))
+        }));
+
+    let matches = get_matches(app, "myprog outer --stage 2");
+    // Make sure that the local flag which shadows the global flag wins
+    assert_eq!(get_outer_matches(&matches).get_one::<u32>("stage"), Some(&2));
+}

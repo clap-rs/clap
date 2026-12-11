@@ -4394,7 +4394,15 @@ impl Command {
         debug!("Command::_build: name={:?}", self.get_name());
         if !self.settings.is_set(AppSettings::Built) {
             if let Some(deferred) = self.deferred.take() {
+                let globals = self.app_ext.remove::<DeferredGlobals>();
                 *self = (deferred)(std::mem::take(self));
+                if let Some(DeferredGlobals(globals)) = globals {
+                    for arg in globals {
+                        if self.find(&arg.id).is_none() {
+                            self.args.push(arg);
+                        }
+                    }
+                }
             }
 
             // Make sure all the globally set flags apply to us as well
@@ -4747,7 +4755,16 @@ impl Command {
                 continue;
             }
 
-            for a in self.args.args().filter(|a| a.is_global_set()) {
+            let globals = self.args.args().filter(|a| a.is_global_set());
+            if sc.deferred.is_some() {
+                let globals: Vec<_> = globals.cloned().collect();
+                if !globals.is_empty() {
+                    sc.app_ext.set(DeferredGlobals(globals));
+                }
+                continue;
+            }
+
+            for a in globals {
                 if sc.find(&a.id).is_some() {
                     debug!(
                         "Command::_propagate skipping {:?} to {}, already exists",
@@ -5269,6 +5286,9 @@ impl AppExt for TermWidth {}
 struct MaxTermWidth(usize);
 
 impl AppExt for MaxTermWidth {}
+
+#[derive(Clone, Debug)]
+struct DeferredGlobals(Vec<Arg>);
 
 /// Returns the first two elements of an iterator as an `Option<(T, T)>`.
 ///
