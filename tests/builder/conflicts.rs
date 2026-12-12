@@ -62,6 +62,42 @@ fn exclusive_option() {
 }
 
 #[test]
+#[cfg(feature = "error-context")]
+fn exclusive_names_the_other_argument() {
+    static ERR: &str = "\
+error: the argument '--flag <VALUE>' cannot be used with '--other <VALUE>'
+
+Usage: prog [OPTIONS]
+
+For more information, try '--help'.
+";
+    let cmd = Command::new("prog")
+        .arg(arg!(-f --flag <VALUE> "some flag").exclusive(true))
+        .arg(arg!(-o --other <VALUE> "some flag"));
+    utils::assert_output(cmd, "prog --other=val1 --flag=val2", ERR, true);
+}
+
+#[test]
+#[cfg(feature = "error-context")]
+fn exclusive_names_every_other_argument() {
+    static ERR: &str = "\
+error: the argument '--flag' cannot be used with:
+  --other <VALUE>
+  --verbose
+
+Usage: prog [OPTIONS]
+
+For more information, try '--help'.
+";
+    let cmd = Command::new("prog")
+        .arg(arg!(-f --flag "some flag").exclusive(true))
+        .arg(arg!(-o --other <VALUE> "some option").default_value("x"))
+        .arg(arg!(-v --verbose "be verbose"))
+        .arg(arg!(-q --quiet "be quiet").default_value("false"));
+    utils::assert_output(cmd, "prog --flag --other=y -v", ERR, true);
+}
+
+#[test]
 fn not_exclusive_with_defaults() {
     let result = Command::new("flag_conflict")
         .arg(arg!(-f --flag <VALUE> "some flag").exclusive(true))
