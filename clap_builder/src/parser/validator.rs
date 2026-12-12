@@ -108,11 +108,20 @@ impl<'cmd> Validator<'cmd> {
                     .filter(|&arg| arg.is_exclusive_set() && args_count > 1)
             })
             .map(|arg| {
+                // Name the other arguments present, so the user knows what to remove.
+                let others = matcher
+                    .args()
+                    .filter(|(id, matched)| {
+                        *id != arg.get_id() && matched.check_explicit(&ArgPredicate::IsPresent)
+                    })
+                    .filter_map(|(id, _)| self.cmd.find(id))
+                    .map(|other| other.to_string())
+                    .collect();
                 // Throw an error for the first conflict found.
                 Err(Error::argument_conflict(
                     self.cmd,
                     arg.to_string(),
-                    Vec::new(),
+                    others,
                     Usage::new(self.cmd)
                         .required(&self.required)
                         .create_usage_with_title(&[]),
