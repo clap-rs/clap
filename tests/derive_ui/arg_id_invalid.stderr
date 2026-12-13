@@ -1,0 +1,35 @@
+error[E0308]: mismatched types
+ --> tests/derive_ui/arg_id_invalid.rs:5:16
+  |
+5 |     #[arg(id = clap::Id::from("foo"), short)]
+  |                ^^^^^^^^^^^^^^^^^^^^^ expected `&str`, found `Id`
+6 |     flag: bool,
+  |           ---- arguments to this method are incorrect
+  |
+note: method defined here
+ --> clap_builder/src/parser/matches/arg_matches.rs
+  |
+  |     pub fn remove_one<T: Any + Clone + Send + Sync + 'static>(&mut self, id: &str) -> Option<T> {
+  |            ^^^^^^^^^^
+
+error[E0308]: mismatched types
+ --> tests/derive_ui/arg_id_invalid.rs:5:16
+  |
+5 |     #[arg(id = clap::Id::from("foo"), short)]
+  |     -          ^^^^^^^^^^^^^^^^^^^^^ expected `&str`, found `Id`
+  |     |
+  |     arguments to this method are incorrect
+  |
+note: method defined here
+ --> clap_builder/src/parser/matches/arg_matches.rs
+  |
+  |     pub fn contains_id(&self, id: &str) -> bool {
+  |            ^^^^^^^^^^^
+
+error[E0599]: no method named `chars` found for struct `Id` in the current scope
+ --> tests/derive_ui/arg_id_invalid.rs:3:10
+  |
+3 | #[derive(Parser)]
+  |          ^^^^^^ method not found in `Id`
+  |
+  = note: this error originates in the derive macro `Parser` (in Nightly builds, run with -Z macro-backtrace for more info)
