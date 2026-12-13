@@ -15,35 +15,45 @@ Register-ArgumentCompleter -Native -CommandName 'my-app' -ScriptBlock {
                 $element.Value.StartsWith('-') -or
                 $element.Value -eq $wordToComplete) {
                 break
-        }
-        $element.Value
-    }) -join ';'
+            }
+            $element.Value
+        })
 
-    $completions = @(switch ($command) {
-        'my-app' {
-            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('external', 'external', [CompletionResultType]::ParameterValue, 'An external subcommand')
-            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+    $completions = @()
+    for ($i = $command.Count; $i -gt 0; $i--) {
+        $matched = $true
+        $completions = @(switch ($command[0..($i - 1)] -join ';') {
+            'my-app' {
+                [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
+                [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+                [CompletionResult]::new('external', 'external', [CompletionResultType]::ParameterValue, 'An external subcommand')
+                [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+                break
+            }
+            'my-app;external' {
+                [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
+                [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+                break
+            }
+            'my-app;help' {
+                [CompletionResult]::new('external', 'external', [CompletionResultType]::ParameterValue, 'An external subcommand')
+                [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+                break
+            }
+            'my-app;help;external' {
+                break
+            }
+            'my-app;help;help' {
+                break
+            }
+            default {
+                $matched = $false
+            }
+        })
+        if ($matched) {
             break
         }
-        'my-app;external' {
-            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
-            break
-        }
-        'my-app;help' {
-            [CompletionResult]::new('external', 'external', [CompletionResultType]::ParameterValue, 'An external subcommand')
-            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
-            break
-        }
-        'my-app;help;external' {
-            break
-        }
-        'my-app;help;help' {
-            break
-        }
-    })
+    }
 
     $completions.Where{ $_.CompletionText -like "$wordToComplete*" } |
         Sort-Object -Property ListItemText

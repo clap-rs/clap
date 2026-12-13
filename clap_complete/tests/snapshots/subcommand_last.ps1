@@ -15,45 +15,55 @@ Register-ArgumentCompleter -Native -CommandName 'my-app' -ScriptBlock {
                 $element.Value.StartsWith('-') -or
                 $element.Value -eq $wordToComplete) {
                 break
-        }
-        $element.Value
-    }) -join ';'
+            }
+            $element.Value
+        })
 
-    $completions = @(switch ($command) {
-        'my-app' {
-            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('foo', 'foo', [CompletionResultType]::ParameterValue, 'foo')
-            [CompletionResult]::new('bar', 'bar', [CompletionResultType]::ParameterValue, 'bar')
-            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+    $completions = @()
+    for ($i = $command.Count; $i -gt 0; $i--) {
+        $matched = $true
+        $completions = @(switch ($command[0..($i - 1)] -join ';') {
+            'my-app' {
+                [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
+                [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+                [CompletionResult]::new('foo', 'foo', [CompletionResultType]::ParameterValue, 'foo')
+                [CompletionResult]::new('bar', 'bar', [CompletionResultType]::ParameterValue, 'bar')
+                [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+                break
+            }
+            'my-app;foo' {
+                [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
+                [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+                break
+            }
+            'my-app;bar' {
+                [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
+                [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
+                break
+            }
+            'my-app;help' {
+                [CompletionResult]::new('foo', 'foo', [CompletionResultType]::ParameterValue, 'foo')
+                [CompletionResult]::new('bar', 'bar', [CompletionResultType]::ParameterValue, 'bar')
+                [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
+                break
+            }
+            'my-app;help;foo' {
+                break
+            }
+            'my-app;help;bar' {
+                break
+            }
+            'my-app;help;help' {
+                break
+            }
+            default {
+                $matched = $false
+            }
+        })
+        if ($matched) {
             break
         }
-        'my-app;foo' {
-            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
-            break
-        }
-        'my-app;bar' {
-            [CompletionResult]::new('-h', '-h', [CompletionResultType]::ParameterName, 'Print help')
-            [CompletionResult]::new('--help', '--help', [CompletionResultType]::ParameterName, 'Print help')
-            break
-        }
-        'my-app;help' {
-            [CompletionResult]::new('foo', 'foo', [CompletionResultType]::ParameterValue, 'foo')
-            [CompletionResult]::new('bar', 'bar', [CompletionResultType]::ParameterValue, 'bar')
-            [CompletionResult]::new('help', 'help', [CompletionResultType]::ParameterValue, 'Print this message or the help of the given subcommand(s)')
-            break
-        }
-        'my-app;help;foo' {
-            break
-        }
-        'my-app;help;bar' {
-            break
-        }
-        'my-app;help;help' {
-            break
-        }
-    })
+    }
 
     $completions.Where{ $_.CompletionText -like "$wordToComplete*" } |
         Sort-Object -Property ListItemText

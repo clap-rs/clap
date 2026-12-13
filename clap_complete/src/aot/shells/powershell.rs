@@ -46,12 +46,22 @@ Register-ArgumentCompleter -Native -CommandName '{bin_name}' -ScriptBlock {{
                 $element.Value.StartsWith('-') -or
                 $element.Value -eq $wordToComplete) {{
                 break
-        }}
-        $element.Value
-    }}) -join ';'
+            }}
+            $element.Value
+        }})
 
-    $completions = @(switch ($command) {{{subcommands_cases}
-    }})
+    $completions = @()
+    for ($i = $command.Count; $i -gt 0; $i--) {{
+        $matched = $true
+        $completions = @(switch ($command[0..($i - 1)] -join ';') {{{subcommands_cases}
+            default {{
+                $matched = $false
+            }}
+        }})
+        if ($matched) {{
+            break
+        }}
+    }}
 
     $completions.Where{{ $_.CompletionText -like "$wordToComplete*" }} |
         Sort-Object -Property ListItemText
@@ -89,7 +99,7 @@ fn generate_inner(p: &Command, previous_command_name: &str) -> String {
     };
 
     let mut completions = String::new();
-    let preamble = String::from("\n            [CompletionResult]::new(");
+    let preamble = String::from("\n                [CompletionResult]::new(");
 
     for option in p.get_opts() {
         generate_aliases(&mut completions, &preamble, option);
@@ -113,9 +123,9 @@ fn generate_inner(p: &Command, previous_command_name: &str) -> String {
     for command_name in &command_names {
         subcommands_cases.push_str(&format!(
             r"
-        '{command_name}' {{{completions}
-            break
-        }}"
+            '{command_name}' {{{completions}
+                break
+            }}"
         ));
     }
 
