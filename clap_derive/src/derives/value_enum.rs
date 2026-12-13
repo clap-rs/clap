@@ -95,7 +95,7 @@ fn lits(variants: &[(&Variant, Item)]) -> Result<Vec<(TokenStream, Ident)>, syn:
         let deprecations = item.deprecations();
         let name = item.cased_name();
         genned.push((
-            quote_spanned! { variant.span()=> {
+            quote_spanned! { variant.ident.span()=> {
                 #deprecations
                 clap::builder::PossibleValue::new(#name)
                 #fields

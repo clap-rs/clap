@@ -80,11 +80,12 @@ pub(crate) fn gen_for_struct(
     let initial_app_methods = item.initial_top_level_methods();
     let final_app_methods = item.final_top_level_methods();
 
+    let span = item.kind().span();
     let group_id = if item.skip_group() {
-        quote!(None)
+        quote_spanned!(span=> None)
     } else {
         let group_id = item.group_id();
-        quote!(Some(clap::Id::from(#group_id)))
+        quote_spanned!(span=> Some(clap::Id::from(#group_id)))
     };
 
     Ok(quote! {
@@ -220,7 +221,7 @@ pub(crate) fn gen_augment(
                     quote!()
                 };
 
-                Some(quote! {
+                Some(quote_spanned! { kind.span()=>
                     #app_var = <#subcmd_type as clap::Subcommand>::augment_subcommands( #app_var );
                     #app_var = #app_var
                         #implicit_methods
@@ -360,7 +361,8 @@ pub(crate) fn gen_augment(
                     quote!()
                 };
 
-                Some(quote_spanned! { field.span()=>
+                let span = field_span(field);
+                Some(quote_spanned! { span=>
                     #app_var = #app_var.arg({
                         #deprecations
 
@@ -391,20 +393,27 @@ pub(crate) fn gen_augment(
         quote!()
     } else {
         let group_id = parent_item.group_id();
+        let group_span = parent_item.kind().span();
         let literal_group_members = fields
             .iter()
-            .filter_map(|(_field, item)| {
+            .filter_map(|(field, item)| {
                 let kind = item.kind();
                 if matches!(*kind, Kind::Arg(_)) {
-                    Some(item.id())
+                    let id = item.id();
+                    let span = field
+                        .ident
+                        .as_ref()
+                        .map(Ident::span)
+                        .unwrap_or_else(|| kind.span());
+                    Some(quote_spanned!(span=> clap::Id::from(#id)))
                 } else {
                     None
                 }
             })
             .collect::<Vec<_>>();
         let literal_group_members_len = literal_group_members.len();
-        let mut literal_group_members = quote! {{
-            let members: [clap::Id; #literal_group_members_len] = [#( clap::Id::from(#literal_group_members) ),* ];
+        let mut literal_group_members = quote_spanned! { group_span=> {
+            let members: [clap::Id; #literal_group_members_len] = [#( #literal_group_members ),* ];
             members
         }};
         // HACK: Validation isn't ready yet for nested arg groups, so just don't populate the group in
@@ -417,7 +426,7 @@ pub(crate) fn gen_augment(
             })
             .count();
         if 0 < possible_group_members_len {
-            literal_group_members = quote! {{
+            literal_group_members = quote_spanned! { group_span=> {
                 let members: [clap::Id; 0] = [];
                 members
             }};
@@ -425,14 +434,14 @@ pub(crate) fn gen_augment(
 
         let group_methods = parent_item.group_methods();
 
-        quote!(
+        quote_spanned! { group_span=>
             .group(
                 clap::ArgGroup::new(#group_id)
                     .multiple(true)
                     #group_methods
                     .args(#literal_group_members)
             )
-        )
+        }
     };
     Ok(quote! {{
         #deprecations
@@ -752,15 +761,16 @@ fn gen_parsers(
         }
     };
 
+    let span = field_span(field);
     let genned = if let Some(access) = update {
-        quote_spanned! { field.span()=>
+        quote_spanned! { span=>
             if #arg_matches.contains_id(#id) {
                 #access
                 *#field_name = #field_value
             }
         }
     } else {
-        quote_spanned!(field.span()=> #field_name: #field_value )
+        quote_spanned!(span=> #field_name: #field_value )
     };
     Ok(genned)
 }
@@ -776,6 +786,14 @@ pub(crate) fn raw_deprecated() -> TokenStream {
         #![allow(deprecated)]  // Assuming any deprecation in here will be related to a deprecation in `Args`
 
     }
+}
+
+fn field_span(field: &Field) -> Span {
+    field
+        .ident
+        .as_ref()
+        .map(Ident::span)
+        .unwrap_or_else(|| field.span())
 }
 
 pub(crate) fn collect_args_fields<'a>(
