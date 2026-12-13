@@ -126,7 +126,7 @@ impl Item {
     ) -> Result<Self, syn::Error> {
         let name = variant.ident.clone();
         let ident = variant.ident.clone();
-        let span = variant.span();
+        let span = ident.span();
         let ty = match variant.fields {
             syn::Fields::Unnamed(syn::FieldsUnnamed { ref unnamed, .. }) if unnamed.len() == 1 => {
                 Ty::from_syn_ty(&unnamed[0].ty)
@@ -180,7 +180,7 @@ impl Item {
         env_casing: Sp<CasingStyle>,
     ) -> Result<Self, syn::Error> {
         let ident = variant.ident.clone();
-        let span = variant.span();
+        let span = ident.span();
         let kind = Sp::new(Kind::Value, span);
         let mut res = Self::new(
             Name::Derived(variant.ident.clone()),
@@ -208,7 +208,7 @@ impl Item {
     ) -> Result<Self, syn::Error> {
         let name = field.ident.clone().unwrap();
         let ident = field.ident.clone().unwrap();
-        let span = field.span();
+        let span = name.span();
         let ty = Ty::from_syn_ty(&field.ty);
         let kind = Sp::new(Kind::Arg(ty), span);
         let mut res = Self::new(
@@ -453,7 +453,12 @@ impl Item {
 
             if let Some(AttrValue::Call(tokens)) = &attr.value {
                 // Force raw mode with method call syntax
-                self.push_method(*attr.kind.get(), attr.name.clone(), quote!(#(#tokens),*));
+                let span = attr.name.span();
+                self.push_method(
+                    *attr.kind.get(),
+                    attr.name.clone(),
+                    quote_spanned!(span=> #(#tokens),*),
+                );
                 continue;
             }
 
@@ -464,7 +469,7 @@ impl Item {
                     self.push_method(
                         *attr.kind.get(),
                         attr.name.clone(),
-                        self.name.clone().translate_char(*self.casing),
+                        self.name.clone().translate_char(*self.casing, attr.name.span()),
                     );
                 }
 
@@ -574,7 +579,7 @@ impl Item {
                     let val = if let Some(expr) = &attr.value {
                         quote!(#expr)
                     } else {
-                        quote!(<#ty as ::std::default::Default>::default())
+                        quote_spanned!(attr.name.span()=> <#ty as ::std::default::Default>::default())
                     };
 
                     let val = if attrs
@@ -702,7 +707,7 @@ impl Item {
                     let val = if let Some(expr) = &attr.value {
                         quote!(#expr)
                     } else {
-                        quote!(<#ty as ::std::default::Default>::default())
+                        quote_spanned!(attr.name.span()=> <#ty as ::std::default::Default>::default())
                     };
 
                     let val = if attrs
@@ -912,7 +917,8 @@ impl Item {
         if !lines.is_empty() {
             let (short_help, long_help) =
                 format_doc_comment(&lines, !self.verbatim_doc_comment, self.force_long_help);
-            let short_name = format_ident!("{short_name}");
+            let span = self.kind.span();
+            let short_name = format_ident!("{short_name}", span = span);
 
             let is_value_kind = matches!(self.kind.get(), Kind::Value);
             let short_method = if is_value_kind && cfg!(feature = "unstable-v5") {
@@ -921,25 +927,25 @@ impl Item {
                     long_help
                         .clone()
                         .or(short_help)
-                        .map(|h| quote!(#h))
-                        .unwrap_or_else(|| quote!(None)),
+                        .map(|h| quote_spanned!(span=> #h))
+                        .unwrap_or_else(|| quote_spanned!(span=> None)),
                 )
             } else {
                 Method::new(
                     short_name,
                     short_help
-                        .map(|h| quote!(#h))
-                        .unwrap_or_else(|| quote!(None)),
+                        .map(|h| quote_spanned!(span=> #h))
+                        .unwrap_or_else(|| quote_spanned!(span=> None)),
                 )
             };
             self.doc_comment.push(short_method);
             if let Some(long_name) = long_name {
-                let long_name = format_ident!("{long_name}");
+                let long_name = format_ident!("{long_name}", span = span);
                 let long = Method::new(
                     long_name,
                     long_help
-                        .map(|h| quote!(#h))
-                        .unwrap_or_else(|| quote!(None)),
+                        .map(|h| quote_spanned!(span=> #h))
+                        .unwrap_or_else(|| quote_spanned!(span=> None)),
                 );
                 self.doc_comment.push(long);
             }
@@ -1292,10 +1298,11 @@ impl Method {
             lit = LitStr::new(&edited, lit.span());
         }
 
-        let env_var_lit = LitStr::new(env_var, ident.span());
+        let span = ident.span();
+        let env_var_lit = LitStr::new(env_var, span);
         Ok(Some(Self::new(
             ident,
-            quote!({
+            quote_spanned!(span=> {
                 let _ = ::core::env!(#env_var_lit);
                 #lit
             }),
@@ -1311,7 +1318,7 @@ impl ToTokens for Method {
     fn to_tokens(&self, ts: &mut TokenStream) {
         let Self { name, args } = self;
 
-        let tokens = quote!( .#name(#args) );
+        let tokens = quote_spanned!(name.span()=> .#name(#args) );
 
         tokens.to_tokens(ts);
     }
@@ -1483,11 +1490,18 @@ impl Name {
         }
     }
 
-    pub(crate) fn translate_char(self, style: CasingStyle) -> TokenStream {
+    pub(crate) fn translate_char(self, style: CasingStyle, span: Span) -> TokenStream {
         use CasingStyle::{Camel, Kebab, Lower, Pascal, ScreamingSnake, Snake, Upper, Verbatim};
 
         match self {
-            Self::Assigned(tokens) => quote!( (#tokens).chars().next().unwrap() ),
+            Self::Assigned(tokens) => {
+                let span = if tokens.is_empty() {
+                    span
+                } else {
+                    tokens.span()
+                };
+                quote_spanned!(span=> (#tokens).chars().next().unwrap() )
+            }
             Self::Derived(ident) => {
                 let s = ident.unraw().to_string();
                 let s = match style {

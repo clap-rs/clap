@@ -197,7 +197,7 @@ fn gen_augment(
                     let next_help_heading = item.next_help_heading();
                     let next_display_order = item.next_display_order();
                     let subcommand = if override_required {
-                        quote! {
+                        quote_spanned! { kind.span()=>
                             #deprecations
                             #app_var = #app_var
                                 #next_help_heading
@@ -205,7 +205,7 @@ fn gen_augment(
                             #app_var = <#ty as clap::Subcommand>::augment_subcommands_for_update(#app_var);
                         }
                     } else {
-                        quote! {
+                        quote_spanned! { kind.span()=>
                             #deprecations
                             #app_var = #app_var
                                 #next_help_heading
@@ -230,7 +230,7 @@ fn gen_augment(
                             "invalid variant for `#[command(subcommand)]`, expected a newtype variant"
                         )
                     }
-                    Unit => quote!( #subcommand_var ),
+                    Unit => quote_spanned!(variant.ident.span()=> #subcommand_var ),
                     Unnamed(FieldsUnnamed { ref unnamed, .. }) if unnamed.len() == 1 => {
                         let ty = &unnamed[0].ty;
                         if override_required {
@@ -271,9 +271,9 @@ fn gen_augment(
                 } else {
                     quote!()
                 };
-                let subcommand = quote! {
+                let subcommand = quote_spanned! { variant.ident.span()=>
                     #app_var = #app_var.subcommand({
-                        #deprecations;
+                        #deprecations
                         let mut #subcommand_var = clap::Command::new(#name);
                         #subcommand_var = #subcommand_var
                             .subcommand_required(true)
@@ -300,7 +300,7 @@ fn gen_augment(
                         )
                     }
                     Unit => (
-                        quote! { #subcommand_var },
+                        quote_spanned! { variant.ident.span()=> #subcommand_var },
                         item.initial_top_level_methods(),
                         item.final_top_level_methods(),
                     ),
@@ -334,7 +334,7 @@ fn gen_augment(
                 };
 
                 let sub_augment = if parent_item.defer() {
-                    quote! {
+                    quote_spanned! { variant.ident.span()=>
                         #subcommand_var.defer(|mut #subcommand_var| { #sub_augment })
                     }
                 } else {
@@ -347,7 +347,7 @@ fn gen_augment(
                     quote!()
                 };
                 let name = item.cased_name();
-                let subcommand = quote! {
+                let subcommand = quote_spanned! { variant.ident.span()=>
                     #app_var = #app_var.subcommand({
                         #deprecations
                         let mut #subcommand_var = clap::Command::new(#name)
@@ -368,8 +368,8 @@ fn gen_augment(
         quote!()
     };
     Ok(quote! {{
-        #deprecations;
-        #( #subcommands )*;
+        #deprecations
+        #( #subcommands )*
         #app_var
     }})
 }
@@ -398,10 +398,11 @@ fn gen_has_subcommand(variants: &[(&Variant, Item)]) -> Result<TokenStream, syn:
             matches!(&*kind, Kind::Flatten(_))
         });
 
+    let subcommand_name_var = format_ident!("__clap_name");
     let subcommands = variants.iter().map(|(_variant, item)| {
         let sub_name = item.cased_name();
-        quote! {
-            if #sub_name == __clap_name {
+        quote_spanned! { item.kind().span()=>
+            if #sub_name == #subcommand_name_var {
                 return true
             }
         }
@@ -411,8 +412,8 @@ fn gen_has_subcommand(variants: &[(&Variant, Item)]) -> Result<TokenStream, syn:
         .map(|(variant, _attrs)| match variant.fields {
             Unnamed(ref fields) if fields.unnamed.len() == 1 => {
                 let ty = &fields.unnamed[0].ty;
-                Ok(quote! {
-                    if <#ty as clap::Subcommand>::has_subcommand(__clap_name) {
+                Ok(quote_spanned! { ty.span()=>
+                    if <#ty as clap::Subcommand>::has_subcommand(#subcommand_name_var) {
                         return true;
                     }
                 })
@@ -512,12 +513,12 @@ fn gen_from_arg_matches(variants: &[(&Variant, Item)]) -> Result<TokenStream, sy
             Unit => quote!(),
             Unnamed(ref fields) if fields.unnamed.len() == 1 => {
                 let ty = &fields.unnamed[0].ty;
-                quote!( ( <#ty as clap::FromArgMatches>::from_arg_matches_mut(__clap_arg_matches)? ) )
+                quote_spanned!(ty.span()=> ( <#ty as clap::FromArgMatches>::from_arg_matches_mut(#sub_arg_matches_var)? ) )
             }
             Unnamed(..) => abort_call_site!("{}: tuple enums are not supported", variant.ident),
         };
 
-        Ok(quote! {
+        Ok(quote_spanned! { variant.ident.span()=>
             if #subcommand_name_var == #sub_name && !#sub_arg_matches_var.contains_id("") {
                 return ::std::result::Result::Ok(Self :: #variant_name #constructor_block)
             }
@@ -528,14 +529,15 @@ fn gen_from_arg_matches(variants: &[(&Variant, Item)]) -> Result<TokenStream, sy
         match variant.fields {
             Unnamed(ref fields) if fields.unnamed.len() == 1 => {
                 let ty = &fields.unnamed[0].ty;
-                Ok(quote! {
-                    if __clap_arg_matches
+                let res_var = format_ident!("__clap_res");
+                Ok(quote_spanned! { ty.span()=>
+                    if #sub_arg_matches_var
                         .subcommand_name()
-                        .map(|__clap_name| <#ty as clap::Subcommand>::has_subcommand(__clap_name))
+                        .map(|#subcommand_name_var| <#ty as clap::Subcommand>::has_subcommand(#subcommand_name_var))
                         .unwrap_or_default()
                     {
-                        let __clap_res = <#ty as clap::FromArgMatches>::from_arg_matches_mut(__clap_arg_matches)?;
-                        return ::std::result::Result::Ok(Self :: #variant_name (__clap_res));
+                        let #res_var = <#ty as clap::FromArgMatches>::from_arg_matches_mut(#sub_arg_matches_var)?;
+                        return ::std::result::Result::Ok(Self :: #variant_name (#res_var));
                     }
                 })
             }
@@ -606,6 +608,11 @@ fn gen_update_from_arg_matches(variants: &[(&Variant, Item)]) -> Result<TokenStr
             matches!(&*kind, Kind::Flatten(_))
         });
 
+    let subcommand_name_var = format_ident!("__clap_name");
+    let sub_arg_matches_var = format_ident!("__clap_arg_matches");
+    let arg_var = format_ident!("__clap_arg");
+    let sub_matches_tmp = format_ident!("__clap_arg_sub_matches");
+
     let subcommands = variants.iter().map(|(variant, item)| {
         let sub_name = item.cased_name();
         let variant_name = &variant.ident;
@@ -616,16 +623,23 @@ fn gen_update_from_arg_matches(variants: &[(&Variant, Item)]) -> Result<TokenStr
                 }).collect::<Vec<_>>();
                 let fields = collect_args_fields(item, fields)?;
                 let update = args::gen_updater(&fields, false)?;
-                (quote!( { #( #field_names, )* }), quote!( { #update } ))
+                (
+                    quote_spanned!(variant.ident.span()=> { #( #field_names, )* }),
+                    quote_spanned!(variant.ident.span()=> { #update }),
+                )
             }
-            Unit => (quote!(), quote!({})),
+            Unit => (
+                quote_spanned!(variant.ident.span()=>),
+                quote_spanned!(variant.ident.span()=> {}),
+            ),
             Unnamed(ref fields) => {
                 if fields.unnamed.len() == 1 {
+                    let ty = &fields.unnamed[0].ty;
                     (
-                        quote!((__clap_arg)),
-                        quote!(clap::FromArgMatches::update_from_arg_matches_mut(
-                            __clap_arg,
-                            __clap_arg_matches
+                        quote_spanned!(ty.span()=> (#arg_var)),
+                        quote_spanned!(ty.span()=> <#ty as clap::FromArgMatches>::update_from_arg_matches_mut(
+                            #arg_var,
+                            #sub_arg_matches_var
                         )?),
                     )
                 } else {
@@ -634,24 +648,26 @@ fn gen_update_from_arg_matches(variants: &[(&Variant, Item)]) -> Result<TokenStr
             }
         };
 
-        Ok(quote! {
-            Self :: #variant_name #pattern if #sub_name == __clap_name => {
-                let (_, mut __clap_arg_sub_matches) = __clap_arg_matches.remove_subcommand().unwrap();
-                let __clap_arg_matches = &mut __clap_arg_sub_matches;
+        Ok(quote_spanned! { variant.ident.span()=>
+            Self :: #variant_name #pattern if #sub_name == #subcommand_name_var => {
+                let (_, mut #sub_matches_tmp) = #sub_arg_matches_var.remove_subcommand().unwrap();
+                let #sub_arg_matches_var = &mut #sub_matches_tmp;
                 #updater
             }
         })
     }).collect::<Result<Vec<_>, _>>()?;
 
+    let s_var = format_ident!("s");
+    let child_var = format_ident!("child");
     let child_subcommands = flatten.iter().map(|(variant, _attrs)| {
         let variant_name = &variant.ident;
         match variant.fields {
             Unnamed(ref fields) if fields.unnamed.len() == 1 => {
                 let ty = &fields.unnamed[0].ty;
-                Ok(quote! {
-                    if <#ty as clap::Subcommand>::has_subcommand(__clap_name) {
-                        if let Self :: #variant_name (child) = s {
-                            <#ty as clap::FromArgMatches>::update_from_arg_matches_mut(child, __clap_arg_matches)?;
+                Ok(quote_spanned! { ty.span()=>
+                    if <#ty as clap::Subcommand>::has_subcommand(#subcommand_name_var) {
+                        if let Self :: #variant_name (#child_var) = #s_var {
+                            <#ty as clap::FromArgMatches>::update_from_arg_matches_mut(#child_var, #sub_arg_matches_var)?;
                             return ::std::result::Result::Ok(());
                         }
                     }

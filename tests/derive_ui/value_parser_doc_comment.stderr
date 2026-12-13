@@ -1,8 +1,8 @@
 error[E0599]: the method `value_parser` exists for reference `&&&&&&clap::builder::_infer_ValueParser_for<Custom>`, but its trait bounds were not satisfied
-  --> tests/derive_ui/value_parser_doc_comment.rs:5:5
+  --> tests/derive_ui/value_parser_doc_comment.rs:6:5
    |
- 5 |     /// Doc comment on field
-   |     ^^^^^^^^^^^^^^^^^^^^^^^^ method cannot be called due to unsatisfied trait bounds
+ 6 |     foo: Custom,
+   |     ^^^ method cannot be called due to unsatisfied trait bounds
 ...
 19 | struct Custom;
    | ------------- doesn't satisfy 7 bounds
@@ -42,10 +42,10 @@ note: the traits `From`, `FromStr`, `ValueEnum`,  and `ValueParserFactory` must 
    = note: this error originates in the macro `clap::value_parser` (in Nightly builds, run with -Z macro-backtrace for more info)
 
 error[E0599]: the method `value_parser` exists for reference `&&&&&&clap::builder::_infer_ValueParser_for<Custom>`, but its trait bounds were not satisfied
-  --> tests/derive_ui/value_parser_doc_comment.rs:13:9
+  --> tests/derive_ui/value_parser_doc_comment.rs:14:9
    |
-13 |         /// Doc comment on inner field
-   |         ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^ method cannot be called due to unsatisfied trait bounds
+14 |         bar: Custom,
+   |         ^^^ method cannot be called due to unsatisfied trait bounds
 ...
 19 | struct Custom;
    | ------------- doesn't satisfy 7 bounds

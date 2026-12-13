@@ -13,7 +13,7 @@
 // MIT/Apache 2.0 license.
 
 use proc_macro2::TokenStream;
-use quote::quote;
+use quote::{quote, quote_spanned};
 use syn::Ident;
 use syn::Variant;
 use syn::{
@@ -31,9 +31,9 @@ pub(crate) fn derive_parser(input: &DeriveInput) -> Result<TokenStream, syn::Err
     let pkg_name = std::env::var("CARGO_PKG_NAME").ok().unwrap_or_default();
 
     let pkg_name_tokens = if pkg_name.is_empty() {
-        quote!(#pkg_name)
+        quote_spanned!(ident.span()=> #pkg_name)
     } else {
-        quote!({
+        quote_spanned!(ident.span()=> {
             let _ = ::core::env!("CARGO_PKG_NAME");
             #pkg_name })
     };
