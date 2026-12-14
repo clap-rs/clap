@@ -211,6 +211,16 @@ fn gen_fish_inner(
     }
 }
 
+/// Whether argparse would read a spec made of just this long flag name as a short flag.
+///
+/// argparse takes the first character as a short flag when the name is a single character or
+/// when the second character is `-`.
+fn is_ambiguous_long_only(long: &str) -> bool {
+    let mut chars = long.chars();
+    chars.next();
+    matches!(chars.next(), None | Some('-'))
+}
+
 /// Print fish's helpers for easy handling subcommands.
 fn gen_subcommand_helpers(
     bin_name: &str,
@@ -220,7 +230,12 @@ fn gen_subcommand_helpers(
     using_fn_name: &str,
 ) {
     let mut optspecs = String::new();
-    let cmd_opts = cmd.get_arguments().filter(|a| !a.is_positional());
+    let cmd_opts: Vec<&Arg> = cmd.get_arguments().filter(|a| !a.is_positional()).collect();
+    let used_shorts: Vec<char> = cmd_opts.iter().filter_map(|o| o.get_short()).collect();
+    let mut unused_shorts = ('a'..='z')
+        .chain('A'..='Z')
+        .chain('0'..='9')
+        .filter(|c| !used_shorts.contains(c));
     for option in cmd_opts {
         optspecs.push(' ');
         let mut has_short = false;
@@ -232,6 +247,13 @@ fn gen_subcommand_helpers(
         if let Some(long) = option.get_long() {
             if has_short {
                 optspecs.push('/');
+            } else if is_ambiguous_long_only(long) {
+                // argparse would read the first character as a short flag, so give it a short
+                // flag that no option uses, marked with `-` so that argparse doesn't accept it.
+                if let Some(short) = unused_shorts.next() {
+                    optspecs.push(short);
+                    optspecs.push('-');
+                }
             }
             optspecs.push_str(&escape_string(long, false));
         }
