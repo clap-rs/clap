@@ -30,19 +30,39 @@ _my__app() {
             fi
             case "${prev}" in
                 --option)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    local line
+                    while IFS= read -r line; do
+                        if [[ -n "${line}" ]]; then
+                            COMPREPLY+=("${line}")
+                        fi
+                    done <<< "$(compgen -f -- "${cur}")"
                     return 0
                     ;;
                 --opt)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    local line
+                    while IFS= read -r line; do
+                        if [[ -n "${line}" ]]; then
+                            COMPREPLY+=("${line}")
+                        fi
+                    done <<< "$(compgen -f -- "${cur}")"
                     return 0
                     ;;
                 -o)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    local line
+                    while IFS= read -r line; do
+                        if [[ -n "${line}" ]]; then
+                            COMPREPLY+=("${line}")
+                        fi
+                    done <<< "$(compgen -f -- "${cur}")"
                     return 0
                     ;;
                 -O)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    local line
+                    while IFS= read -r line; do
+                        if [[ -n "${line}" ]]; then
+                            COMPREPLY+=("${line}")
+                        fi
+                    done <<< "$(compgen -f -- "${cur}")"
                     return 0
                     ;;
                 *)

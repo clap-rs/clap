@@ -249,6 +249,98 @@ fn source_under_posix_mode(script: &std::path::Path) -> Option<String> {
 
 #[test]
 #[cfg(unix)]
+fn file_completion_preserves_glob_characters() {
+    let probe = std::process::Command::new("bash").arg("--version").output();
+    let Ok(probe) = probe else {
+        return;
+    };
+    if !probe.status.success() {
+        return;
+    }
+
+    let name = "my-app";
+    let mut cmd = clap::Command::new(name)
+        .arg(
+            clap::Arg::new("path")
+                .long("path")
+                .value_hint(clap::ValueHint::FilePath),
+        )
+        .arg(clap::Arg::new("plain").long("plain"));
+
+    let mut script = vec![];
+    clap_complete::generate(clap_complete::shells::Bash, &mut cmd, name, &mut script);
+
+    let testdir = snapbox::dir::DirRoot::mutable_temp().unwrap();
+    let root = testdir.path().unwrap();
+    let script_path = root.join("my-app.bash");
+    std::fs::write(&script_path, script).unwrap();
+
+    let workdir = root.join("work");
+    std::fs::create_dir_all(workdir.join("Job [A]")).unwrap();
+    std::fs::create_dir_all(workdir.join("Job A")).unwrap();
+    std::fs::write(workdir.join("Job [A]/library.json"), "").unwrap();
+    std::fs::write(workdir.join("Job A/library.json"), "").unwrap();
+    std::fs::write(workdir.join("a*b.txt"), "").unwrap();
+    std::fs::write(workdir.join("a1b.txt"), "").unwrap();
+    std::fs::write(workdir.join("foo bar.txt"), "").unwrap();
+
+    let runner = r#"
+source "$1"
+cd "$2" || exit 1
+
+run_case() {
+    local flag="$1"
+    local cur="$2"
+    COMP_WORDS=("my-app" "$flag" "$cur")
+    COMP_CWORD=2
+    _my__app "my-app" "$cur" "$flag"
+    printf 'COUNT=%d\n' "${#COMPREPLY[@]}"
+    for entry in "${COMPREPLY[@]}"; do
+        printf 'ITEM=%s\n' "$entry"
+    done
+}
+
+run_case --path "Job [A]/l"
+run_case --plain "Job [A]/l"
+run_case --path "a*b"
+run_case --path "foo "
+run_case --path "missing_"
+"#;
+
+    let output = std::process::Command::new("bash")
+        .arg("-c")
+        .arg(runner)
+        .arg("bash")
+        .arg(&script_path)
+        .arg(&workdir)
+        .output()
+        .unwrap();
+    assert!(
+        output.status.success(),
+        "stderr: {}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+
+    let stdout = String::from_utf8(output.stdout).unwrap();
+    assert_data_eq!(
+        stdout,
+        snapbox::str![[r#"
+COUNT=1
+ITEM=Job [A]/library.json
+COUNT=1
+ITEM=Job [A]/library.json
+COUNT=1
+ITEM=a*b.txt
+COUNT=1
+ITEM=foo bar.txt
+COUNT=0
+
+"#]]
+    );
+}
+
+#[test]
+#[cfg(unix)]
 #[cfg(feature = "unstable-shell-tests")]
 fn register_completion() {
     common::register_example::<RuntimeBuilder>("static", "exhaustive");

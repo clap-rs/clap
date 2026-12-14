@@ -30,7 +30,12 @@ _my__app() {
             fi
             case "${prev}" in
                 --options)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    local line
+                    while IFS= read -r line; do
+                        if [[ -n "${line}" ]]; then
+                            COMPREPLY+=("${line}")
+                        fi
+                    done <<< "$(compgen -f -- "${cur}")"
                     return 0
                     ;;
                 *)
