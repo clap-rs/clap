@@ -191,6 +191,32 @@ fn subcommand_last() {
 }
 
 #[test]
+fn long_only_options() {
+    let name = "my-app";
+    let cmd = clap::Command::new(name)
+        .arg(clap::Arg::new("r-home").long("r-home"))
+        .arg(clap::Arg::new("r-provider").long("r-provider"))
+        .arg(
+            clap::Arg::new("x")
+                .long("x")
+                .action(clap::ArgAction::SetTrue),
+        )
+        .arg(
+            clap::Arg::new("verbose")
+                .short('r')
+                .long("verbose")
+                .action(clap::ArgAction::SetTrue),
+        )
+        .subcommand(clap::Command::new("run"));
+    common::assert_matches(
+        snapbox::file!["../snapshots/long_only_options.fish"],
+        clap_complete::shells::Fish,
+        cmd,
+        name,
+    );
+}
+
+#[test]
 #[cfg(unix)]
 #[cfg(feature = "unstable-shell-tests")]
 fn register_completion() {
