@@ -245,6 +245,14 @@ error: no candidates
 "#]];
     let actual = runtime.complete(input, &term).unwrap();
     assert_data_eq!(actual, expected);
+
+    let input = "exhaustive alias value --\t";
+    let expected = snapbox::str![[r#"
+error: no candidates
+% exhaustive alias value --
+"#]];
+    let actual = runtime.complete(input, &term).unwrap();
+    assert_data_eq!(actual, expected);
 }
 
 #[test]
