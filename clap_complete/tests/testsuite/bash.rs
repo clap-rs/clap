@@ -295,6 +295,19 @@ fn complete() {
     let actual = runtime.complete(input, &term).unwrap();
     assert_data_eq!(actual, expected);
 
+    let input = "exhaustive quote --choice=b\t";
+    let expected = snapbox::str!["exhaustive quote --choice=b     % exhaustive quote --choice=b"];
+    let actual = runtime.complete(input, &term).unwrap();
+    assert_data_eq!(actual, expected);
+
+    let input = "exhaustive quote --choice=\t\t";
+    let expected = snapbox::str![[r#"
+% 
+another  shell    bash     fish     zsh      
+"#]];
+    let actual = runtime.complete(input, &term).unwrap();
+    assert_data_eq!(actual, expected);
+
     // Type in "bx", press left arrow, then trigger completion
     let input = "exhaustive quote --choice bx\x1b[D\t";
     let expected = snapbox::str!["[..]% exhaustive quote --choice bashx"];
