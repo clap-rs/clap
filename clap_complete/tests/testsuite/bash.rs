@@ -296,7 +296,7 @@ fn complete() {
     assert_data_eq!(actual, expected);
 
     let input = "exhaustive quote --choice=b\t";
-    let expected = snapbox::str!["exhaustive quote --choice=b     % exhaustive quote --choice=b"];
+    let expected = snapbox::str!["[..]% exhaustive quote --choice=bash "];
     let actual = runtime.complete(input, &term).unwrap();
     assert_data_eq!(actual, expected);
 

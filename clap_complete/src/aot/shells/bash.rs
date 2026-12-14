@@ -39,6 +39,10 @@ impl Generator for Bash {
         cur=\"${{COMP_WORDS[COMP_CWORD]}}\"
     fi
     prev=\"$3\"
+    # Bash splits `--option=value` at the `=`, so the option is the word before it.
+    if [[ \"${{prev}}\" == \"=\" && ${{COMP_CWORD}} -ge 2 ]]; then
+        prev=\"${{COMP_WORDS[COMP_CWORD-2]}}\"
+    fi
     cmd=\"\"
     opts=\"\"
 
