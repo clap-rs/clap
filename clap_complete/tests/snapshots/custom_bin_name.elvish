@@ -9,13 +9,6 @@ set edit:completion:arg-completer[bin-name] = {|@words|
     fn cand {|text desc|
         edit:complex-candidate $text &display=$text' '(spaces (- 14 (wcswidth $text)))$desc
     }
-    var command = 'bin-name'
-    for word $words[1..-1] {
-        if (str:has-prefix $word '-') {
-            break
-        }
-        set command = $command';'$word
-    }
     var completions = [
         &'bin-name'= {
             cand -c 'c'
@@ -40,5 +33,14 @@ set edit:completion:arg-completer[bin-name] = {|@words|
         &'bin-name;help;help'= {
         }
     ]
+    var command = 'bin-name'
+    for word $words[1..-1] {
+        if (str:has-prefix $word '-') {
+            break
+        }
+        if (has-key $completions $command';'$word) {
+            set command = $command';'$word
+        }
+    }
     $completions[$command]
 }

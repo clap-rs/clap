@@ -11,13 +11,6 @@ set edit:completion:arg-completer[exhaustive] = {|@words|
     fn cand {|text desc|
         edit:complex-candidate $text &display=$text' '(spaces (- 14 (wcswidth $text)))$desc
     }
-    var command = 'exhaustive'
-    for word $words[1..-1] {
-        if (str:has-prefix $word '-') {
-            break
-        }
-        set command = $command';'$word
-    }
     var completions = [
         &'exhaustive'= {
             cand --generate 'generate'
@@ -315,6 +308,15 @@ set edit:completion:arg-completer[exhaustive] = {|@words|
         &'exhaustive;help;help'= {
         }
     ]
+    var command = 'exhaustive'
+    for word $words[1..-1] {
+        if (str:has-prefix $word '-') {
+            break
+        }
+        if (has-key $completions $command';'$word) {
+            set command = $command';'$word
+        }
+    }
     $completions[$command]
 }
 

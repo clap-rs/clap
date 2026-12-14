@@ -40,15 +40,17 @@ set edit:completion:arg-completer[{bin_name}] = {{|@words|
     fn cand {{|text desc|
         edit:complex-candidate $text &display=$text' '(spaces (- 14 (wcswidth $text)))$desc
     }}
+    var completions = [{subcommands_cases}
+    ]
     var command = '{bin_name}'
     for word $words[1..-1] {{
         if (str:has-prefix $word '-') {{
             break
         }}
-        set command = $command';'$word
+        if (has-key $completions $command';'$word) {{
+            set command = $command';'$word
+        }}
     }}
-    var completions = [{subcommands_cases}
-    ]
     $completions[$command]
 }}
 "#,

@@ -248,8 +248,10 @@ error: no candidates
 
     let input = "exhaustive alias value --\t";
     let expected = snapbox::str![[r#"
-error: no candidates
-% exhaustive alias value --
+% exhaustive alias value --flag
+ COMPLETING argument  
+--flag         cmd flag  --help         Print help  --option       cmd option
+--flg          cmd flag  --opt          cmd option
 "#]];
     let actual = runtime.complete(input, &term).unwrap();
     assert_data_eq!(actual, expected);
