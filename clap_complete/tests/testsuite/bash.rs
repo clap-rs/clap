@@ -376,6 +376,32 @@ another  shell    bash     fish     zsh
         assert!(!actual.contains("foo"), "Actual output:\n{actual}");
     }
 
+    {
+        use std::fs::File;
+        use std::path::Path;
+
+        let testdir = snapbox::dir::DirRoot::mutable_temp().unwrap();
+        let testdir_path = testdir.path().unwrap();
+
+        let job_brackets = Path::new(testdir_path).join("Job [A]");
+        let job_plain = Path::new(testdir_path).join("Job A");
+        std::fs::create_dir_all(&job_brackets).unwrap();
+        std::fs::create_dir_all(&job_plain).unwrap();
+        File::create(job_brackets.join("library.json")).unwrap();
+        File::create(job_plain.join("library.json")).unwrap();
+
+        let input = format!(
+            r#"exhaustive hint --file {}/Job\ \[A\]/l{}"#,
+            testdir_path.to_string_lossy(),
+            "\t"
+        );
+        let actual = runtime.complete(input.as_str(), &term).unwrap();
+        assert!(
+            actual.contains(r#"Job\ \[A\]/library.json"#),
+            "Actual output:\n{actual}"
+        );
+    }
+
     let input = "exhaustive hint --other \t";
     let expected = snapbox::str!["exhaustive hint --other         % exhaustive hint --other "];
     let actual = runtime.complete(input, &term).unwrap();
