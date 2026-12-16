@@ -22,6 +22,34 @@ fn basic() {
 }
 
 #[test]
+fn first_positional_value_candidates() {
+    use clap::builder::PossibleValue;
+
+    let mut cmd = clap::Command::new("my-app").subcommand(
+        clap::Command::new("completions")
+            .arg(clap::Arg::new("extra").index(2).value_parser(["later"]))
+            .arg(clap::Arg::new("shell").index(1).value_parser([
+                PossibleValue::new("elvish"),
+                PossibleValue::new("rock'n roll").help("a quoted\nname"),
+                PossibleValue::new("hidden").hide(true),
+            ])),
+    );
+    let mut output = Vec::new();
+    clap_complete::generate(
+        clap_complete::shells::Elvish,
+        &mut cmd,
+        "my-app",
+        &mut output,
+    );
+    let script = std::str::from_utf8(&output).unwrap();
+    let candidates = script.split_once("&'my-app;completions'=").unwrap().1;
+    assert!(candidates.contains("cand 'elvish' 'elvish'"));
+    assert!(candidates.contains("cand 'rock''n roll' 'a quoted name'"));
+    assert!(!candidates.contains("cand 'hidden'"));
+    assert!(!candidates.contains("cand 'later'"));
+}
+
+#[test]
 fn feature_sample() {
     let name = "my-app";
     let cmd = common::feature_sample_command(name);

@@ -119,6 +119,18 @@ fn generate_inner(p: &Command, previous_command_name: &str) -> String {
         }
     }
 
+    let first_positional = p
+        .get_positionals()
+        .find(|arg| arg.get_index() == Some(1) && !arg.is_hide_set());
+    if let Some(values) = first_positional.and_then(utils::possible_values) {
+        for value in values.into_iter().filter(|value| !value.is_hide_set()) {
+            let name = escape_string(value.get_name());
+            let tooltip = escape_help(value.get_help(), &name);
+            completions.push_str(&preamble);
+            completions.push_str(format!("'{name}' '{tooltip}'").as_str());
+        }
+    }
+
     for subcommand in p.get_subcommands() {
         for name in subcommand.get_name_and_visible_aliases() {
             let tooltip = escape_help(subcommand.get_about(), name);
