@@ -497,16 +497,18 @@ impl HelpTemplate<'_, '_> {
             ord_v.insert(key, arg);
         }
 
-        let next_line_help = self.will_args_wrap(args, longest);
-
+        let mut prev_next_line_help = false;
         for (i, (_, arg)) in ord_v.iter().enumerate() {
+            let spec_vals = &self.spec_vals(arg);
+            let next_line_help = self.arg_next_line_help(arg, spec_vals, longest);
             if i != 0 {
                 self.writer.push_str("\n");
-                if next_line_help && self.use_long {
+                if (prev_next_line_help || next_line_help) && self.use_long {
                     self.writer.push_str("\n");
                 }
             }
             self.write_arg(arg, next_line_help, longest);
+            prev_next_line_help = next_line_help;
         }
     }
 
@@ -723,16 +725,6 @@ impl HelpTemplate<'_, '_> {
             help.indent("", &trailing_indent);
             self.writer.push_styled(&help);
         }
-    }
-
-    /// Will use next line help on writing args.
-    fn will_args_wrap(&self, args: &[&Arg], longest: usize) -> bool {
-        args.iter()
-            .filter(|arg| should_show_arg(self.use_long, arg))
-            .any(|arg| {
-                let spec_vals = &self.spec_vals(arg);
-                self.arg_next_line_help(arg, spec_vals, longest)
-            })
     }
 
     fn arg_next_line_help(&self, arg: &Arg, spec_vals: &str, longest: usize) -> bool {
