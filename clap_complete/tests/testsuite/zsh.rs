@@ -144,6 +144,24 @@ fn multi_value_option() {
 }
 
 #[test]
+fn multi_value_option_value_names() {
+    let name = "my-app";
+    let cmd = clap::Command::new(name).arg(
+        clap::Arg::new("review-decide")
+            .long("review-decide")
+            .help("multi-valued option with distinct value names")
+            .value_names(["INSTANCE", "REF", "DECISION"])
+            .num_args(3),
+    );
+    common::assert_matches(
+        snapbox::file!["../snapshots/multi_value_option_value_names.zsh"],
+        clap_complete::shells::Zsh,
+        cmd,
+        name,
+    );
+}
+
+#[test]
 fn optional_value_option() {
     let name = "my-app";
     let cmd = common::optional_value_option_command(name);
