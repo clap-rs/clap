@@ -1,6 +1,6 @@
 # Print an optspec for argparse to handle cmd's options that are independent of any subcommand.
 function __fish_my_app_global_optspecs
-    string join \n 0= r-home= r-provider= x normal-opt= h/help
+    string join \n 0= 1-r-home= 2-r-provider= 3-x normal-opt= h/help
 end
 
 function __fish_my_app_needs_command

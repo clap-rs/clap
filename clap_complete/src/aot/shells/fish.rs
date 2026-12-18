@@ -211,6 +211,24 @@ fn gen_fish_inner(
     }
 }
 
+/// Returns true when fish's `argparse` would misparse a bare long-only option name
+/// (e.g. a single-character name or one whose second character is a separator/modifier
+/// like `-` in `r-home`, which `argparse` parses as hidden short `r` + long `home`).
+fn needs_hidden_short_prefix(long: &str) -> bool {
+    let mut chars = long.chars();
+    let Some(first) = chars.next() else {
+        return false;
+    };
+    if !first.is_alphanumeric() {
+        return true;
+    }
+    match chars.next() {
+        None => true,
+        Some('-' | '/' | '#' | '!' | '?' | '=' | '&') => true,
+        Some(_) => false,
+    }
+}
+
 /// Print fish's helpers for easy handling subcommands.
 fn gen_subcommand_helpers(
     bin_name: &str,
@@ -220,6 +238,22 @@ fn gen_subcommand_helpers(
     using_fn_name: &str,
 ) {
     let mut optspecs = String::new();
+    let mut used_shorts: Vec<char> = cmd
+        .get_arguments()
+        .filter(|a| !a.is_positional())
+        .filter_map(|a| a.get_short())
+        .collect();
+    let mut next_unused_short = || {
+        let candidate = ('0'..='9')
+            .chain('a'..='z')
+            .chain('A'..='Z')
+            .find(|c| !used_shorts.contains(c));
+        if let Some(c) = candidate {
+            used_shorts.push(c);
+        }
+        candidate
+    };
+
     let cmd_opts = cmd.get_arguments().filter(|a| !a.is_positional());
     for option in cmd_opts {
         optspecs.push(' ');
@@ -230,10 +264,16 @@ fn gen_subcommand_helpers(
         }
 
         if let Some(long) = option.get_long() {
+            let escaped = escape_string(long, false);
             if has_short {
                 optspecs.push('/');
+            } else if needs_hidden_short_prefix(&escaped) {
+                if let Some(hidden_short) = next_unused_short() {
+                    optspecs.push(hidden_short);
+                    optspecs.push('-');
+                }
             }
-            optspecs.push_str(&escape_string(long, false));
+            optspecs.push_str(&escaped);
         }
 
         let is_an_option = option
