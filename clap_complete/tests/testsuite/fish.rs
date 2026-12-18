@@ -191,6 +191,28 @@ fn subcommand_last() {
 }
 
 #[test]
+fn long_only_option_argparse_ambiguity() {
+    let name = "my-app";
+    let cmd = clap::Command::new(name)
+        .arg(clap::Arg::new("zero").short('0'))
+        .arg(clap::Arg::new("r-home").long("r-home"))
+        .arg(clap::Arg::new("r-provider").long("r-provider"))
+        .arg(
+            clap::Arg::new("x")
+                .long("x")
+                .action(clap::ArgAction::SetTrue),
+        )
+        .arg(clap::Arg::new("normal-opt").long("normal-opt"))
+        .subcommand(clap::Command::new("run"));
+    common::assert_matches(
+        snapbox::file!["../snapshots/long_only_option_argparse_ambiguity.fish"],
+        clap_complete::shells::Fish,
+        cmd,
+        name,
+    );
+}
+
+#[test]
 #[cfg(unix)]
 #[cfg(feature = "unstable-shell-tests")]
 fn register_completion() {
