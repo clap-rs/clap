@@ -228,7 +228,11 @@ _my__app() {
             fi
             case "${prev}" in
                 --case)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 *)

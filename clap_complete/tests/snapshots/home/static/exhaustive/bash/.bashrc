@@ -249,7 +249,11 @@ _exhaustive() {
             fi
             case "${prev}" in
                 --set)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --choice)
@@ -271,19 +275,35 @@ _exhaustive() {
             fi
             case "${prev}" in
                 --option)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --opt)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 -o)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 -O)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 *)
@@ -809,7 +829,11 @@ _exhaustive() {
                     return 0
                     ;;
                 --unknown)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --other)
@@ -820,38 +844,38 @@ _exhaustive() {
                     return 0
                     ;;
                 --path)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 -p)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --file)
-                    local oldifs
-                    if [ -n "${IFS+x}" ]; then
-                        oldifs="$IFS"
-                    fi
-                    IFS=$'\n'
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    if [ -n "${oldifs+x}" ]; then
-                        IFS="$oldifs"
-                    fi
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
                         compopt -o filenames
                     fi
                     return 0
                     ;;
                 -f)
-                    local oldifs
-                    if [ -n "${IFS+x}" ]; then
-                        oldifs="$IFS"
-                    fi
-                    IFS=$'\n'
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    if [ -n "${oldifs+x}" ]; then
-                        IFS="$oldifs"
-                    fi
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
                         compopt -o filenames
                     fi
@@ -872,47 +896,91 @@ _exhaustive() {
                     return 0
                     ;;
                 --exe)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 -e)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --cmd-name)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --cmd)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 -c)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --user)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 -u)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --host)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 -H)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --url)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --email)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 *)
@@ -1284,15 +1352,27 @@ _exhaustive() {
             fi
             case "${prev}" in
                 --delim)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --tuple)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --require-eq)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 *)

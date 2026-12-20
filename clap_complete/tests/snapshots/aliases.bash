@@ -30,19 +30,35 @@ _my__app() {
             fi
             case "${prev}" in
                 --option)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 --opt)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 -o)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 -O)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    COMPREPLY=()
+                    local candidate
+                    while IFS= read -r candidate; do
+                        COMPREPLY+=("${candidate}")
+                    done < <(compgen -f -- "${cur}")
                     return 0
                     ;;
                 *)

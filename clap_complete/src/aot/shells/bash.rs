@@ -184,73 +184,59 @@ fn option_details_for_path(cmd: &Command, path: &str) -> String {
         };
 
         if let Some(longs) = o.get_long_and_visible_aliases() {
-            opts.extend(longs.iter().map(|long| {
-                let mut v = vec![format!("--{})", long)];
-
-                if o.get_value_hint() == ValueHint::FilePath {
-                    v.extend([
-                        "local oldifs".to_owned(),
-                        r#"if [ -n "${IFS+x}" ]; then"#.to_owned(),
-                        r#"    oldifs="$IFS""#.to_owned(),
-                        "fi".to_owned(),
-                        r#"IFS=$'\n'"#.to_owned(),
-                        format!("COMPREPLY=({})", vals_for(o)),
-                        r#"if [ -n "${oldifs+x}" ]; then"#.to_owned(),
-                        r#"    IFS="$oldifs""#.to_owned(),
-                        "fi".to_owned(),
-                    ]);
-                } else {
-                    v.push(format!("COMPREPLY=({})", vals_for(o)));
-                }
-
-                if let Some(copt) = compopt {
-                    v.extend([
-                        r#"if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then"#.to_owned(),
-                        format!("    {copt}"),
-                        "fi".to_owned(),
-                    ]);
-                }
-
-                v.extend(["return 0", ";;"].iter().map(|s| (*s).to_owned()));
-                v.join("\n                    ")
-            }));
+            opts.extend(
+                longs
+                    .iter()
+                    .map(|long| option_case(format!("--{long})"), o, compopt)),
+            );
         }
 
         if let Some(shorts) = o.get_short_and_visible_aliases() {
-            opts.extend(shorts.iter().map(|short| {
-                let mut v = vec![format!("-{})", short)];
-
-                if o.get_value_hint() == ValueHint::FilePath {
-                    v.extend([
-                        "local oldifs".to_owned(),
-                        r#"if [ -n "${IFS+x}" ]; then"#.to_owned(),
-                        r#"    oldifs="$IFS""#.to_owned(),
-                        "fi".to_owned(),
-                        r#"IFS=$'\n'"#.to_owned(),
-                        format!("COMPREPLY=({})", vals_for(o)),
-                        r#"if [ -n "${oldifs+x}" ]; then"#.to_owned(),
-                        r#"    IFS="$oldifs""#.to_owned(),
-                        "fi".to_owned(),
-                    ]);
-                } else {
-                    v.push(format!("COMPREPLY=({})", vals_for(o)));
-                }
-
-                if let Some(copt) = compopt {
-                    v.extend([
-                        r#"if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then"#.to_owned(),
-                        format!("    {copt}"),
-                        "fi".to_owned(),
-                    ]);
-                }
-
-                v.extend(["return 0", ";;"].iter().map(|s| (*s).to_owned()));
-                v.join("\n                    ")
-            }));
+            opts.extend(
+                shorts
+                    .iter()
+                    .map(|short| option_case(format!("-{short})"), o, compopt)),
+            );
         }
     }
 
     opts.join("\n                ")
+}
+
+fn option_case(pattern: String, o: &Arg, compopt: Option<&str>) -> String {
+    let mut v = vec![pattern];
+    v.extend(comp_reply_lines(o));
+
+    if let Some(copt) = compopt {
+        v.extend([
+            r#"if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then"#.to_owned(),
+            format!("    {copt}"),
+            "fi".to_owned(),
+        ]);
+    }
+
+    v.extend(["return 0", ";;"].iter().map(|s| (*s).to_owned()));
+    v.join("\n                    ")
+}
+
+fn comp_reply_lines(o: &Arg) -> Vec<String> {
+    // File candidates must be read line by line: assigning the unquoted
+    // `$(compgen -f ...)` expansion would split candidates at spaces and
+    // glob-expand names containing pattern characters such as `[A]`,
+    // completing to a different file (#6605).
+    if utils::possible_values(o).is_none()
+        && !matches!(o.get_value_hint(), ValueHint::DirPath | ValueHint::Other)
+    {
+        return vec![
+            "COMPREPLY=()".to_owned(),
+            "local candidate".to_owned(),
+            "while IFS= read -r candidate; do".to_owned(),
+            r#"    COMPREPLY+=("${candidate}")"#.to_owned(),
+            r#"done < <(compgen -f -- "${cur}")"#.to_owned(),
+        ];
+    }
+
+    vec![format!("COMPREPLY=({})", vals_for(o))]
 }
 
 fn vals_for(o: &Arg) -> String {
