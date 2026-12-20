@@ -196,6 +196,28 @@ fn eager_subcommands() {
 }
 
 #[test]
+fn deferred_subcommand_allows_a_local_argument_to_shadow_a_global_argument() {
+    #[derive(Parser)]
+    struct Cli {
+        #[arg(long, global = true)]
+        stage: Option<u32>,
+        #[command(subcommand)]
+        command: Command,
+    }
+
+    #[derive(Subcommand)]
+    #[command(defer = true)]
+    enum Command {
+        Clean {
+            #[arg(long)]
+            stage: Option<u32>,
+        },
+    }
+
+    Cli::try_parse_from(["test", "clean", "--stage", "1"]).unwrap();
+}
+
+#[test]
 fn default_initialization() {
     #[derive(Parser)]
     enum Cli {

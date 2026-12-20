@@ -96,41 +96,47 @@ pub(crate) fn assert_app(cmd: &Command) {
 
         // Name conflicts
         if let Some((first, second)) = cmd.two_args_of(|x| x.get_id() == arg.get_id()) {
-            panic!(
-                "Command {}: Argument names must be unique, but '{}' is in use by more than one argument or group{}",
-                cmd.get_name(),
-                arg.get_id(),
-                duplicate_tip(cmd, first, second),
-            );
+            if first.is_global_set() == second.is_global_set() {
+                panic!(
+                    "Command {}: Argument names must be unique, but '{}' is in use by more than one argument or group{}",
+                    cmd.get_name(),
+                    arg.get_id(),
+                    duplicate_tip(cmd, first, second),
+                );
+            }
         }
 
         // Long conflicts
         if let Some(l) = arg.get_long() {
             if let Some((first, second)) = cmd.two_args_of(|x| x.get_long() == Some(l)) {
-                panic!(
-                    "Command {}: Long option names must be unique for each argument, \
-                            but '--{}' is in use by both '{}' and '{}'{}",
-                    cmd.get_name(),
-                    l,
-                    first.get_id(),
-                    second.get_id(),
-                    duplicate_tip(cmd, first, second)
-                )
+                if first.is_global_set() == second.is_global_set() {
+                    panic!(
+                        "Command {}: Long option names must be unique for each argument, \
+                                but '--{}' is in use by both '{}' and '{}'{}",
+                        cmd.get_name(),
+                        l,
+                        first.get_id(),
+                        second.get_id(),
+                        duplicate_tip(cmd, first, second)
+                    )
+                }
             }
         }
 
         // Short conflicts
         if let Some(s) = arg.get_short() {
             if let Some((first, second)) = cmd.two_args_of(|x| x.get_short() == Some(s)) {
-                panic!(
-                    "Command {}: Short option names must be unique for each argument, \
-                            but '-{}' is in use by both '{}' and '{}'{}",
-                    cmd.get_name(),
-                    s,
-                    first.get_id(),
-                    second.get_id(),
-                    duplicate_tip(cmd, first, second),
-                )
+                if first.is_global_set() == second.is_global_set() {
+                    panic!(
+                        "Command {}: Short option names must be unique for each argument, \
+                                but '-{}' is in use by both '{}' and '{}'{}",
+                        cmd.get_name(),
+                        s,
+                        first.get_id(),
+                        second.get_id(),
+                        duplicate_tip(cmd, first, second),
+                    )
+                }
             }
         }
 
