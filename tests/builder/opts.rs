@@ -465,7 +465,7 @@ fn did_you_mean_hidden_alias() {
     static DYM: &str = "\
 error: unexpected argument '--colour-mod' found
 
-  tip: a similar argument exists: '--colour-mode'
+  tip: a similar argument exists: '--highlight'
 
 Usage: clap-test --highlight <highlight>
 

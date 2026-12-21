@@ -164,7 +164,7 @@ fn subcmd_did_you_mean_output_arg_hidden_alias() {
     static EXPECTED: &str = "\
 error: unexpected argument '--colour-mod' found
 
-  tip: 'subcmd --colour-mode' exists
+  tip: 'subcmd --highlight' exists
 
 Usage: dym [COMMAND]
 

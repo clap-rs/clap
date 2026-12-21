@@ -77,12 +77,27 @@ where
                 let subcommand_name = subcommand.get_name();
 
                 let candidate = some!(did_you_mean(arg, longs).pop());
+                let candidate = documented_flag(subcommand, candidate);
                 let score = some!(remaining_args.iter().position(|x| subcommand_name == *x));
                 Some((score, (candidate, Some(subcommand_name.to_owned()))))
             })
             .min_by_key(|(x, _)| *x)
             .map(|(_, suggestion)| suggestion),
     }
+}
+
+/// Replace a hidden alias, which the user won't find in `--help`, with the flag it stands for
+pub(crate) fn documented_flag(cmd: &Command, flag: String) -> String {
+    cmd.get_keymap()
+        .get(&flag.as_str())
+        .filter(|arg| {
+            arg.aliases
+                .iter()
+                .any(|(alias, visible)| !visible && *alias == flag)
+        })
+        .and_then(|arg| arg.get_long())
+        .map(ToOwned::to_owned)
+        .unwrap_or(flag)
 }
 
 #[cfg(all(test, feature = "suggestions"))]
