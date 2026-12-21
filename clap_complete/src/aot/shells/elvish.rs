@@ -128,6 +128,23 @@ fn generate_inner(p: &Command, previous_command_name: &str) -> String {
         }
     }
 
+    for positional in p.get_positionals() {
+        if let Some(vals) = utils::possible_values(positional) {
+            for value in vals {
+                if !value.is_hide_set() {
+                    let name = value.get_name();
+                    let tooltip = escape_help(value.get_help(), name);
+                    completions.push_str(&preamble);
+                    if name.contains([' ', '\'', ';', '$', '(', ')', '[', ']', '{', '}', '#']) {
+                        completions.push_str(&format!("'{}' '{tooltip}'", escape_string(name)));
+                    } else {
+                        completions.push_str(&format!("{name} '{tooltip}'"));
+                    }
+                }
+            }
+        }
+    }
+
     let mut subcommands_cases = String::new();
     for command_name in &command_names {
         subcommands_cases.push_str(&format!(

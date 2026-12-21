@@ -191,6 +191,31 @@ fn subcommand_last() {
 }
 
 #[test]
+fn positional_possible_values() {
+    use clap::{Arg, Command, builder::PossibleValue};
+
+    let cmd = Command::new("my-app").subcommand(
+        Command::new("completions").arg(
+            Arg::new("shell").value_parser([
+                PossibleValue::new("bash").help("Bash shell"),
+                PossibleValue::new("elvish").help("Elvish shell"),
+                PossibleValue::new("fish"),
+                PossibleValue::new("another shell").help("Quoted value"),
+                PossibleValue::new("hidden").hide(true),
+            ]),
+        ),
+    );
+    let mut buf = Vec::new();
+    clap_complete::generate(clap_complete::shells::Elvish, &mut cmd.clone(), "my-app", &mut buf);
+    let actual = String::from_utf8(buf).unwrap();
+    assert!(actual.contains("cand bash 'Bash shell'"), "{actual}");
+    assert!(actual.contains("cand elvish 'Elvish shell'"), "{actual}");
+    assert!(actual.contains("cand fish 'fish'"), "{actual}");
+    assert!(actual.contains("cand 'another shell' 'Quoted value'"), "{actual}");
+    assert!(!actual.contains("cand hidden"), "{actual}");
+}
+
+#[test]
 #[cfg(unix)]
 #[cfg(feature = "unstable-shell-tests")]
 fn register_completion() {
