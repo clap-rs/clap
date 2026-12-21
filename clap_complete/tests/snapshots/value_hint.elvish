@@ -9,13 +9,6 @@ set edit:completion:arg-completer[my-app] = {|@words|
     fn cand {|text desc|
         edit:complex-candidate $text &display=$text' '(spaces (- 14 (wcswidth $text)))$desc
     }
-    var command = 'my-app'
-    for word $words[1..-1] {
-        if (str:has-prefix $word '-') {
-            break
-        }
-        set command = $command';'$word
-    }
     var completions = [
         &'my-app'= {
             cand --choice 'choice'
@@ -42,5 +35,17 @@ set edit:completion:arg-completer[my-app] = {|@words|
             cand --help 'Print help'
         }
     ]
+    var command = 'my-app'
+    for word $words[1..-1] {
+        if (str:has-prefix $word '-') {
+            break
+        }
+        var next = $command';'$word
+        if (builtin:has-key $completions $next) {
+            set command = $next
+        } else {
+            break
+        }
+    }
     $completions[$command]
 }
