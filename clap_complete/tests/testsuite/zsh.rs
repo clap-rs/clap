@@ -435,3 +435,21 @@ tests/snapshots    tests/testsuite    tests/examples.rs
     let actual = runtime.complete(input, &term).unwrap();
     assert_data_eq!(actual, expected);
 }
+
+#[test]
+fn multi_value_option_names() {
+    let mut cmd = clap::Command::new("test").arg(
+        clap::Arg::new("review-decide")
+            .long("review-decide")
+            .value_names(["INSTANCE", "REF", "DECISION"])
+            .num_args(3)
+            .action(clap::ArgAction::Append),
+    );
+    let mut buf = Vec::new();
+    clap_complete::generate(clap_complete::shells::Zsh, &mut cmd, "test", &mut buf);
+    let output = String::from_utf8(buf).unwrap();
+    assert!(
+        output.contains(":INSTANCE:_default:REF:_default:DECISION:_default"),
+        "unexpected zsh completion output:\n{output}"
+    );
+}
