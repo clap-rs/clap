@@ -132,6 +132,48 @@ fn value_terminator() {
 }
 
 #[test]
+fn multi_value_option_value_names() {
+    let name = "my-app";
+    let mut cmd = clap::Command::new(name)
+        .arg(
+            clap::Arg::new("review-decide")
+                .long("review-decide")
+                .value_names(["INSTANCE", "REF", "DECISION"])
+                .num_args(3)
+                .action(clap::ArgAction::Append),
+        )
+        .arg(
+            clap::Arg::new("single-name")
+                .long("single-name")
+                .value_name("ITEM")
+                .num_args(2),
+        )
+        .arg(
+            clap::Arg::new("fewer-names")
+                .long("fewer-names")
+                .value_names(["KEY", "VALUE"])
+                .num_args(3),
+        );
+    let mut buf = Vec::new();
+    clap_complete::generate(clap_complete::shells::Zsh, &mut cmd, name, &mut buf);
+    let output = String::from_utf8(buf).unwrap();
+    assert!(
+        output.contains(
+            "'*--review-decide=[]:INSTANCE:_default:REF:_default:DECISION:_default' \\"
+        ),
+        "unexpected output:\n{output}"
+    );
+    assert!(
+        output.contains("'--single-name=[]:ITEM:_default:ITEM:_default' \\"),
+        "unexpected output:\n{output}"
+    );
+    assert!(
+        output.contains("'--fewer-names=[]:KEY:_default:VALUE:_default:VALUE:_default' \\"),
+        "unexpected output:\n{output}"
+    );
+}
+
+#[test]
 fn multi_value_option() {
     let name = "my-app";
     let cmd = common::multi_value_option_command(name);

@@ -471,17 +471,22 @@ fn write_opts_of(p: &Command, p_global: Option<&Command>) -> String {
             ""
         };
 
-        let vn = match o.get_value_names() {
-            None => " ".to_owned(),
-            Some(val) => val[0].to_string(),
-        };
-        let vc = match value_completion(o) {
-            Some(val) => format!(":{vn}:{val}"),
-            None => format!(":{vn}: "),
-        };
+        let val_comp = value_completion(o).unwrap_or_else(|| " ".to_owned());
+        let val_names = o.get_value_names();
         let vc = match o.get_num_args().expect("built").min_values() {
-            0 => format!(":{vc}"),
-            min_value => vc.repeat(min_value),
+            0 => {
+                let vn = val_names.map(|v| v[0].as_str()).unwrap_or(" ");
+                format!("::{vn}:{val_comp}")
+            }
+            min_value => (0..min_value)
+                .map(|i| {
+                    let vn = val_names
+                        .and_then(|v| v.get(i).or_else(|| v.last()))
+                        .map(|s| s.as_str())
+                        .unwrap_or(" ");
+                    format!(":{vn}:{val_comp}")
+                })
+                .collect::<String>(),
         };
 
         if let Some(shorts) = o.get_short_and_visible_aliases() {
