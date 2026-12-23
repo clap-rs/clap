@@ -99,6 +99,22 @@ fn generate_inner(p: &Command, previous_command_name: &str) -> String {
         generate_aliases(&mut completions, &preamble, &flag);
     }
 
+    for positional in p.get_positionals() {
+        if let Some(values) = utils::possible_values(positional) {
+            for value in values {
+                if value.is_hide_set() {
+                    continue;
+                }
+                let name = escape_string(value.get_name());
+                let tooltip = escape_help(value.get_help(), &name);
+                completions.push_str(&preamble);
+                completions.push_str(&format!(
+                    "'{name}', '{name}', [CompletionResultType]::ParameterValue, '{tooltip}')"
+                ));
+            }
+        }
+    }
+
     for subcommand in p.get_subcommands() {
         for name in subcommand.get_name_and_visible_aliases() {
             let tooltip = escape_help(subcommand.get_about(), name);

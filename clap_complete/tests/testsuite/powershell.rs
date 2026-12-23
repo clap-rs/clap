@@ -180,3 +180,24 @@ fn subcommand_last() {
         name,
     );
 }
+
+#[test]
+fn positional_possible_values() {
+    let name = "my-app";
+    let cmd = clap::Command::new(name).subcommand(
+        clap::Command::new("completions").arg(
+            clap::Arg::new("shell").value_parser([
+                clap::builder::PossibleValue::new("bash").help("Bash completion"),
+                clap::builder::PossibleValue::new("powershell").help("PowerShell's completion"),
+                clap::builder::PossibleValue::new("it's"),
+                clap::builder::PossibleValue::new("hidden").hide(true),
+            ]),
+        ),
+    );
+    common::assert_matches(
+        snapbox::file!["../snapshots/positional_possible_values.ps1"],
+        clap_complete::shells::PowerShell,
+        cmd,
+        name,
+    );
+}
