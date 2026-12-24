@@ -206,7 +206,7 @@ impl Command {
     #[must_use]
     pub fn args(mut self, args: impl IntoIterator<Item = impl Into<Arg>>) -> Self {
         for arg in args {
-            self = self.arg(arg);
+            self.arg_internal(arg.into());
         }
         self
     }
@@ -496,7 +496,7 @@ impl Command {
     #[must_use]
     pub fn groups(mut self, groups: impl IntoIterator<Item = impl Into<ArgGroup>>) -> Self {
         for g in groups {
-            self = self.group(g.into());
+            self.groups.push(g.into());
         }
         self
     }
@@ -524,19 +524,19 @@ impl Command {
     /// ```
     #[inline]
     #[must_use]
-    pub fn subcommand(self, subcmd: impl Into<Self>) -> Self {
+    pub fn subcommand(mut self, subcmd: impl Into<Self>) -> Self {
         let subcmd = subcmd.into();
-        self.subcommand_internal(subcmd)
+        self.subcommand_internal(subcmd);
+        self
     }
 
-    fn subcommand_internal(mut self, mut subcmd: Self) -> Self {
+    fn subcommand_internal(&mut self, mut subcmd: Self) {
         if let Some(current_disp_ord) = self.current_disp_ord.as_mut() {
             let current = *current_disp_ord;
             subcmd.disp_ord.get_or_insert(current);
             *current_disp_ord = current + 1;
         }
         self.subcommands.push(subcmd);
-        self
     }
 
     /// Adds multiple subcommands to the list of valid possibilities.
@@ -557,7 +557,7 @@ impl Command {
     #[must_use]
     pub fn subcommands(mut self, subcmds: impl IntoIterator<Item = impl Into<Self>>) -> Self {
         for subcmd in subcmds {
-            self = self.subcommand(subcmd);
+            self.subcommand_internal(subcmd.into());
         }
         self
     }
