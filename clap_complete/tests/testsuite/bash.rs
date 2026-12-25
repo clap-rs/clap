@@ -400,7 +400,7 @@ another  shell    bash     fish     zsh
         let actual = runtime.complete(input.as_str(), &term).unwrap();
         assert.eq(
             actual,
-            snapbox::str!["[..]% exhaustive hint --file [..]/Job\\ A/library.json "],
+            snapbox::str!["[..]% exhaustive hint --file [..]/Job\\ \\[A\\]/library.json "],
         );
 
         let input = format!(
@@ -410,7 +410,7 @@ another  shell    bash     fish     zsh
         let actual = runtime.complete(input.as_str(), &term).unwrap();
         assert.eq(
             actual,
-            snapbox::str!["[..]% exhaustive hint -f [..]/a"],
+            snapbox::str!["[..]% exhaustive hint -f [..]/a\\*b.txt "],
         );
     }
 

@@ -828,30 +828,24 @@ _exhaustive() {
                     return 0
                     ;;
                 --file)
-                    local oldifs
-                    if [ -n "${IFS+x}" ]; then
-                        oldifs="$IFS"
-                    fi
-                    IFS=$'\n'
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    if [ -n "${oldifs+x}" ]; then
-                        IFS="$oldifs"
-                    fi
+                    local line
+                    while IFS= read -r line; do
+                        if [[ -n "$line" ]]; then
+                            COMPREPLY+=("$line")
+                        fi
+                    done <<< "$(compgen -f -- "${cur}")"
                     if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
                         compopt -o filenames
                     fi
                     return 0
                     ;;
                 -f)
-                    local oldifs
-                    if [ -n "${IFS+x}" ]; then
-                        oldifs="$IFS"
-                    fi
-                    IFS=$'\n'
-                    COMPREPLY=($(compgen -f "${cur}"))
-                    if [ -n "${oldifs+x}" ]; then
-                        IFS="$oldifs"
-                    fi
+                    local line
+                    while IFS= read -r line; do
+                        if [[ -n "$line" ]]; then
+                            COMPREPLY+=("$line")
+                        fi
+                    done <<< "$(compgen -f -- "${cur}")"
                     if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then
                         compopt -o filenames
                     fi

@@ -187,17 +187,15 @@ fn option_details_for_path(cmd: &Command, path: &str) -> String {
             opts.extend(longs.iter().map(|long| {
                 let mut v = vec![format!("--{})", long)];
 
-                if o.get_value_hint() == ValueHint::FilePath {
+                if o.get_value_hint() == ValueHint::FilePath && utils::possible_values(o).is_none()
+                {
                     v.extend([
-                        "local oldifs".to_owned(),
-                        r#"if [ -n "${IFS+x}" ]; then"#.to_owned(),
-                        r#"    oldifs="$IFS""#.to_owned(),
-                        "fi".to_owned(),
-                        r#"IFS=$'\n'"#.to_owned(),
-                        format!("COMPREPLY=({})", vals_for(o)),
-                        r#"if [ -n "${oldifs+x}" ]; then"#.to_owned(),
-                        r#"    IFS="$oldifs""#.to_owned(),
-                        "fi".to_owned(),
+                        "local line".to_owned(),
+                        "while IFS= read -r line; do".to_owned(),
+                        r#"    if [[ -n "$line" ]]; then"#.to_owned(),
+                        r#"        COMPREPLY+=("$line")"#.to_owned(),
+                        "    fi".to_owned(),
+                        r#"done <<< "$(compgen -f -- "${cur}")""#.to_owned(),
                     ]);
                 } else {
                     v.push(format!("COMPREPLY=({})", vals_for(o)));
@@ -220,17 +218,15 @@ fn option_details_for_path(cmd: &Command, path: &str) -> String {
             opts.extend(shorts.iter().map(|short| {
                 let mut v = vec![format!("-{})", short)];
 
-                if o.get_value_hint() == ValueHint::FilePath {
+                if o.get_value_hint() == ValueHint::FilePath && utils::possible_values(o).is_none()
+                {
                     v.extend([
-                        "local oldifs".to_owned(),
-                        r#"if [ -n "${IFS+x}" ]; then"#.to_owned(),
-                        r#"    oldifs="$IFS""#.to_owned(),
-                        "fi".to_owned(),
-                        r#"IFS=$'\n'"#.to_owned(),
-                        format!("COMPREPLY=({})", vals_for(o)),
-                        r#"if [ -n "${oldifs+x}" ]; then"#.to_owned(),
-                        r#"    IFS="$oldifs""#.to_owned(),
-                        "fi".to_owned(),
+                        "local line".to_owned(),
+                        "while IFS= read -r line; do".to_owned(),
+                        r#"    if [[ -n "$line" ]]; then"#.to_owned(),
+                        r#"        COMPREPLY+=("$line")"#.to_owned(),
+                        "    fi".to_owned(),
+                        r#"done <<< "$(compgen -f -- "${cur}")""#.to_owned(),
                     ]);
                 } else {
                     v.push(format!("COMPREPLY=({})", vals_for(o)));
