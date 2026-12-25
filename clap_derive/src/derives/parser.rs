@@ -28,6 +28,8 @@ use crate::item::Name;
 
 pub(crate) fn derive_parser(input: &DeriveInput) -> Result<TokenStream, syn::Error> {
     let ident = &input.ident;
+    let (_, ty_generics, _) = input.generics.split_for_impl();
+    let outer_type = quote!(#ident #ty_generics);
     let pkg_name = std::env::var("CARGO_PKG_NAME").ok().unwrap_or_default();
 
     let pkg_name_tokens = if pkg_name.is_empty() {
@@ -45,7 +47,7 @@ pub(crate) fn derive_parser(input: &DeriveInput) -> Result<TokenStream, syn::Err
         }) => {
             let name = Name::Assigned(pkg_name_tokens.clone());
             let item = Item::from_args_struct(input, name)?;
-            let fields = collect_args_fields(&item, fields)?;
+            let fields = collect_args_fields(&item, fields, outer_type.clone())?;
             gen_for_struct(&item, ident, &input.generics, &fields)
         }
         Data::Struct(DataStruct {
@@ -58,7 +60,12 @@ pub(crate) fn derive_parser(input: &DeriveInput) -> Result<TokenStream, syn::Err
             let fields = fields
                 .iter()
                 .map(|field| {
-                    let item = Item::from_args_field(field, item.casing(), item.env_casing())?;
+                    let item = Item::from_args_field(
+                        field,
+                        item.casing(),
+                        item.env_casing(),
+                        outer_type.clone(),
+                    )?;
                     Ok((field, item))
                 })
                 .collect::<Result<Vec<_>, syn::Error>>()?;

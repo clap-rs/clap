@@ -29,9 +29,230 @@ pub(crate) const DEFAULT_CASING: CasingStyle = CasingStyle::Kebab;
 /// Default casing style for environment variables
 pub(crate) const DEFAULT_ENV_CASING: CasingStyle = CasingStyle::ScreamingSnake;
 
+/// `default_value_t` must not use a function-local `static` in a generic `impl` (it is shared across
+/// monomorphizations). Cache by `TypeId` of a type that includes the parent type and field.
+fn default_value_scope(item: &Item) -> TokenStream {
+    let outer_type = item.outer_type.clone().unwrap_or_else(|| quote!(()));
+    let field_ident = item.field_ident();
+    let marker = format_ident!("__clap_default_{}", field_ident, span = field_ident.span());
+    quote!((#outer_type, #marker))
+}
+
+fn cached_default_fn_name(field_ident: &Ident) -> Ident {
+    format_ident!(
+        "__clap_cached_default_{}",
+        field_ident,
+        span = field_ident.span()
+    )
+}
+
+fn wrap_default_string(item: &Item, init: TokenStream, span: Span) -> TokenStream {
+    let scope = default_value_scope(item);
+    let field_ident = item.field_ident();
+    let marker = format_ident!("__clap_default_{}", field_ident, span = field_ident.span());
+    let cache_fn = cached_default_fn_name(field_ident);
+    quote_spanned!(span => {
+        #[allow(non_camel_case_types)]
+        struct #marker;
+        {
+            fn #cache_fn<S: 'static>(__init: impl FnOnce() -> ::std::string::String) -> &'static str {
+                use ::std::any::TypeId;
+                use ::std::collections::HashMap;
+                use ::std::sync::{Mutex, OnceLock};
+                static CACHE: OnceLock<Mutex<HashMap<TypeId, &'static str>>> = OnceLock::new();
+                let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+                let mut guard = cache.lock().unwrap();
+                let ty = TypeId::of::<S>();
+                let s = *guard.entry(ty).or_insert_with(|| {
+                    let leaked: &'static mut str = ::std::boxed::Box::leak(__init().into_boxed_str());
+                    &*leaked
+                });
+                s
+            }
+            #cache_fn::<#scope>(|| {
+                #init
+            })
+        }
+    })
+}
+
+fn wrap_default_os_string(item: &Item, init: TokenStream, span: Span) -> TokenStream {
+    let scope = default_value_scope(item);
+    let field_ident = item.field_ident();
+    let marker = format_ident!("__clap_default_{}", field_ident, span = field_ident.span());
+    let cache_fn = cached_default_fn_name(field_ident);
+    quote_spanned!(span => {
+        #[allow(non_camel_case_types)]
+        struct #marker;
+        {
+            fn #cache_fn<S: 'static>(
+                __init: impl FnOnce() -> ::std::ffi::OsString,
+            ) -> &'static ::std::ffi::OsStr {
+                use ::std::any::TypeId;
+                use ::std::collections::HashMap;
+                use ::std::sync::{Mutex, OnceLock};
+                static CACHE: OnceLock<
+                    Mutex<HashMap<TypeId, &'static ::std::ffi::OsStr>>,
+                > = OnceLock::new();
+                let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+                let mut guard = cache.lock().unwrap();
+                let ty = TypeId::of::<S>();
+                let s = *guard.entry(ty).or_insert_with(|| {
+                    let leaked: &'static mut ::std::ffi::OsStr =
+                        ::std::boxed::Box::leak(__init().into_boxed_os_str());
+                    &*leaked
+                });
+                s
+            }
+            #cache_fn::<#scope>(|| {
+                #init
+            })
+        }
+    })
+}
+
+fn wrap_default_values_str(
+    item: &Item,
+    expr: TokenStream,
+    inner_type: &Type,
+    value_enum: bool,
+    span: Span,
+) -> TokenStream {
+    let scope = default_value_scope(item);
+    let field_ident = item.field_ident();
+    let marker = format_ident!("__clap_default_{}", field_ident, span = field_ident.span());
+    let cache_fn = format_ident!(
+        "__clap_cached_defaults_{}",
+        field_ident,
+        span = field_ident.span()
+    );
+    let iter_body = if value_enum {
+        quote! {
+            iterable.into_iter().map(|val| {
+                clap::ValueEnum::to_possible_value(val.borrow())
+                    .unwrap()
+                    .get_name()
+                    .to_owned()
+            })
+        }
+    } else {
+        quote! {
+            iterable.into_iter().map(|val| val.borrow().to_string())
+        }
+    };
+    quote_spanned!(span => {
+        #[allow(non_camel_case_types)]
+        struct #marker;
+        {
+            fn #cache_fn<S: 'static>(
+                __iter: impl FnOnce() -> ::std::vec::Vec<::std::string::String>,
+            ) -> impl Iterator<Item = &'static str> {
+                use ::std::any::TypeId;
+                use ::std::collections::HashMap;
+                use ::std::sync::{Mutex, OnceLock};
+                static CACHE: OnceLock<Mutex<HashMap<TypeId, &'static [&'static str]>>> =
+                    OnceLock::new();
+                let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+                let mut guard = cache.lock().unwrap();
+                let ty = TypeId::of::<S>();
+                let slice = guard.entry(ty).or_insert_with(|| {
+                    let values: ::std::vec::Vec<&'static str> = __iter()
+                        .into_iter()
+                        .map(|s| {
+                            let leaked: &'static mut str =
+                                ::std::boxed::Box::leak(s.into_boxed_str());
+                            &*leaked
+                        })
+                        .collect();
+                    ::std::boxed::Box::leak(values.into_boxed_slice())
+                });
+                slice.iter().copied()
+            }
+            fn iter_to_vals<T>(iterable: impl IntoIterator<Item = T>) -> impl Iterator<Item = ::std::string::String>
+            where
+                T: ::std::borrow::Borrow<#inner_type>,
+            {
+                #iter_body
+            }
+            #cache_fn::<#scope>(|| iter_to_vals(#expr).collect())
+        }
+    })
+}
+
+fn wrap_default_values_os(
+    item: &Item,
+    expr: TokenStream,
+    inner_type: &Type,
+    value_enum: bool,
+    span: Span,
+) -> TokenStream {
+    let scope = default_value_scope(item);
+    let field_ident = item.field_ident();
+    let marker = format_ident!("__clap_default_{}", field_ident, span = field_ident.span());
+    let cache_fn = format_ident!(
+        "__clap_cached_defaults_{}",
+        field_ident,
+        span = field_ident.span()
+    );
+    let iter_body = if value_enum {
+        quote! {
+            iterable.into_iter().map(|val| {
+                clap::ValueEnum::to_possible_value(val.borrow())
+                    .unwrap()
+                    .get_name()
+                    .to_owned()
+                    .into()
+            })
+        }
+    } else {
+        quote! {
+            iterable.into_iter().map(|val| val.borrow().into())
+        }
+    };
+    quote_spanned!(span => {
+        #[allow(non_camel_case_types)]
+        struct #marker;
+        {
+            fn #cache_fn<S: 'static>(
+                __iter: impl FnOnce() -> ::std::vec::Vec<::std::ffi::OsString>,
+            ) -> impl Iterator<Item = &'static ::std::ffi::OsStr> {
+                use ::std::any::TypeId;
+                use ::std::collections::HashMap;
+                use ::std::sync::{Mutex, OnceLock};
+                static CACHE: OnceLock<
+                    Mutex<HashMap<TypeId, &'static [&'static ::std::ffi::OsStr]>>,
+                > = OnceLock::new();
+                let cache = CACHE.get_or_init(|| Mutex::new(HashMap::new()));
+                let mut guard = cache.lock().unwrap();
+                let ty = TypeId::of::<S>();
+                let slice = guard.entry(ty).or_insert_with(|| {
+                    let values: ::std::vec::Vec<&'static ::std::ffi::OsStr> = __iter()
+                        .into_iter()
+                        .map(|s| {
+                            let leaked: &'static mut ::std::ffi::OsStr =
+                                ::std::boxed::Box::leak(s.into_boxed_os_str());
+                            &*leaked
+                        })
+                        .collect();
+                    ::std::boxed::Box::leak(values.into_boxed_slice())
+                });
+                slice.iter().copied()
+            }
+            fn iter_to_vals<T>(iterable: impl IntoIterator<Item = T>) -> impl Iterator<Item = ::std::ffi::OsString>
+            where
+                T: ::std::borrow::Borrow<#inner_type>,
+            {
+                #iter_body
+            }
+            #cache_fn::<#scope>(|| iter_to_vals(#expr).collect())
+        }
+    })
+}
+
 #[derive(Clone)]
 pub(crate) struct Item {
     name: Name,
+    outer_type: Option<TokenStream>,
     casing: Sp<CasingStyle>,
     env_casing: Sp<CasingStyle>,
     ty: Option<Type>,
@@ -205,6 +426,7 @@ impl Item {
         field: &Field,
         struct_casing: Sp<CasingStyle>,
         env_casing: Sp<CasingStyle>,
+        outer_type: TokenStream,
     ) -> Result<Self, syn::Error> {
         let name = field.ident.clone().unwrap();
         let ident = field.ident.clone().unwrap();
@@ -219,6 +441,7 @@ impl Item {
             env_casing,
             kind,
         );
+        res.outer_type = Some(outer_type);
         let parsed_attrs = ClapAttr::parse_all(&field.attrs)?;
         res.infer_kind(&parsed_attrs)?;
         res.push_attrs(&parsed_attrs)?;
@@ -267,6 +490,7 @@ impl Item {
         let group_id = Name::Derived(ident);
         Self {
             name,
+            outer_type: None,
             ty,
             casing,
             env_casing,
@@ -581,25 +805,26 @@ impl Item {
                         .iter()
                         .any(|a| a.magic == Some(MagicAttrName::ValueEnum))
                     {
-                        quote_spanned!(attr.name.span()=> {
-                            static DEFAULT_VALUE: ::std::sync::OnceLock<String> = ::std::sync::OnceLock::new();
-                            let s = DEFAULT_VALUE.get_or_init(|| {
+                        wrap_default_string(
+                            self,
+                            quote! {
                                 let val: #ty = #val;
-                                clap::ValueEnum::to_possible_value(&val).unwrap().get_name().to_owned()
-                            });
-                            let s: &'static str = &*s;
-                            s
-                        })
+                                clap::ValueEnum::to_possible_value(&val)
+                                    .unwrap()
+                                    .get_name()
+                                    .to_owned()
+                            },
+                            attr.name.span(),
+                        )
                     } else {
-                        quote_spanned!(attr.name.span()=> {
-                            static DEFAULT_VALUE: ::std::sync::OnceLock<String> = ::std::sync::OnceLock::new();
-                            let s = DEFAULT_VALUE.get_or_init(|| {
+                        wrap_default_string(
+                            self,
+                            quote! {
                                 let val: #ty = #val;
                                 ::std::string::ToString::to_string(&val)
-                            });
-                            let s: &'static str = &*s;
-                            s
-                        })
+                            },
+                            attr.name.span(),
+                        )
                     };
 
                     let raw_ident = Ident::new("default_value", attr.name.span());
@@ -639,43 +864,21 @@ impl Item {
                         .iter()
                         .any(|a| a.magic == Some(MagicAttrName::ValueEnum))
                     {
-                        quote_spanned!(attr.name.span()=> {
-                            {
-                                fn iter_to_vals<T>(iterable: impl IntoIterator<Item = T>) -> impl Iterator<Item=String>
-                                where
-                                    T: ::std::borrow::Borrow<#inner_type>
-                                {
-                                    iterable
-                                        .into_iter()
-                                        .map(|val| {
-                                            clap::ValueEnum::to_possible_value(val.borrow()).unwrap().get_name().to_owned()
-                                        })
-                                }
-
-                                static DEFAULT_STRINGS: ::std::sync::OnceLock<Vec<String>> = ::std::sync::OnceLock::new();
-                                static DEFAULT_VALUES: ::std::sync::OnceLock<Vec<&str>> = ::std::sync::OnceLock::new();
-                                DEFAULT_VALUES.get_or_init(|| {
-                                    DEFAULT_STRINGS.get_or_init(|| iter_to_vals(#expr).collect()).iter().map(::std::string::String::as_str).collect()
-                                }).iter().copied()
-                            }
-                        })
+                        wrap_default_values_str(
+                            self,
+                            quote!(#expr),
+                            inner_type,
+                            true,
+                            attr.name.span(),
+                        )
                     } else {
-                        quote_spanned!(attr.name.span()=> {
-                            {
-                                fn iter_to_vals<T>(iterable: impl IntoIterator<Item = T>) -> impl Iterator<Item=String>
-                                where
-                                    T: ::std::borrow::Borrow<#inner_type>
-                                {
-                                    iterable.into_iter().map(|val| val.borrow().to_string())
-                                }
-
-                                static DEFAULT_STRINGS: ::std::sync::OnceLock<Vec<String>> = ::std::sync::OnceLock::new();
-                                static DEFAULT_VALUES: ::std::sync::OnceLock<Vec<&str>> = ::std::sync::OnceLock::new();
-                                DEFAULT_VALUES.get_or_init(|| {
-                                    DEFAULT_STRINGS.get_or_init(|| iter_to_vals(#expr).collect()).iter().map(::std::string::String::as_str).collect()
-                                }).iter().copied()
-                            }
-                        })
+                        wrap_default_values_str(
+                            self,
+                            quote!(#expr),
+                            inner_type,
+                            false,
+                            attr.name.span(),
+                        )
                     };
 
                     self.methods.push(Method::new(
@@ -709,25 +912,26 @@ impl Item {
                         .iter()
                         .any(|a| a.magic == Some(MagicAttrName::ValueEnum))
                     {
-                        quote_spanned!(attr.name.span()=> {
-                            static DEFAULT_VALUE: ::std::sync::OnceLock<String> = ::std::sync::OnceLock::new();
-                            let s = DEFAULT_VALUE.get_or_init(|| {
+                        wrap_default_string(
+                            self,
+                            quote! {
                                 let val: #ty = #val;
-                                clap::ValueEnum::to_possible_value(&val).unwrap().get_name().to_owned()
-                            });
-                            let s: &'static str = &*s;
-                            s
-                        })
+                                clap::ValueEnum::to_possible_value(&val)
+                                    .unwrap()
+                                    .get_name()
+                                    .to_owned()
+                            },
+                            attr.name.span(),
+                        )
                     } else {
-                        quote_spanned!(attr.name.span()=> {
-                            static DEFAULT_VALUE: ::std::sync::OnceLock<::std::ffi::OsString> = ::std::sync::OnceLock::new();
-                            let s = DEFAULT_VALUE.get_or_init(|| {
+                        wrap_default_os_string(
+                            self,
+                            quote! {
                                 let val: #ty = #val;
                                 ::std::ffi::OsString::from(val)
-                            });
-                            let s: &'static ::std::ffi::OsStr = &*s;
-                            s
-                        })
+                            },
+                            attr.name.span(),
+                        )
                     };
 
                     let raw_ident = Ident::new("default_value", attr.name.span());
@@ -767,43 +971,21 @@ impl Item {
                         .iter()
                         .any(|a| a.magic == Some(MagicAttrName::ValueEnum))
                     {
-                        quote_spanned!(attr.name.span()=> {
-                            {
-                                fn iter_to_vals<T>(iterable: impl IntoIterator<Item = T>) -> impl Iterator<Item=::std::ffi::OsString>
-                                where
-                                    T: ::std::borrow::Borrow<#inner_type>
-                                {
-                                    iterable
-                                        .into_iter()
-                                        .map(|val| {
-                                            clap::ValueEnum::to_possible_value(val.borrow()).unwrap().get_name().to_owned().into()
-                                        })
-                                }
-
-                                static DEFAULT_STRINGS: ::std::sync::OnceLock<Vec<::std::ffi::OsString>> = ::std::sync::OnceLock::new();
-                                static DEFAULT_VALUES: ::std::sync::OnceLock<Vec<&::std::ffi::OsStr>> = ::std::sync::OnceLock::new();
-                                DEFAULT_VALUES.get_or_init(|| {
-                                    DEFAULT_STRINGS.get_or_init(|| iter_to_vals(#expr).collect()).iter().map(::std::ffi::OsString::as_os_str).collect()
-                                }).iter().copied()
-                            }
-                        })
+                        wrap_default_values_os(
+                            self,
+                            quote!(#expr),
+                            inner_type,
+                            true,
+                            attr.name.span(),
+                        )
                     } else {
-                        quote_spanned!(attr.name.span()=> {
-                            {
-                                fn iter_to_vals<T>(iterable: impl IntoIterator<Item = T>) -> impl Iterator<Item=::std::ffi::OsString>
-                                where
-                                    T: ::std::borrow::Borrow<#inner_type>
-                                {
-                                    iterable.into_iter().map(|val| val.borrow().into())
-                                }
-
-                                static DEFAULT_STRINGS: ::std::sync::OnceLock<Vec<::std::ffi::OsString>> = ::std::sync::OnceLock::new();
-                                static DEFAULT_VALUES: ::std::sync::OnceLock<Vec<&::std::ffi::OsStr>> = ::std::sync::OnceLock::new();
-                                DEFAULT_VALUES.get_or_init(|| {
-                                    DEFAULT_STRINGS.get_or_init(|| iter_to_vals(#expr).collect()).iter().map(::std::ffi::OsString::as_os_str).collect()
-                                }).iter().copied()
-                            }
-                        })
+                        wrap_default_values_os(
+                            self,
+                            quote!(#expr),
+                            inner_type,
+                            false,
+                            attr.name.span(),
+                        )
                     };
 
                     self.methods.push(Method::new(
@@ -973,6 +1155,14 @@ impl Item {
         self.methods
             .iter()
             .find(|m| m.name == "default_value" || m.name == "default_value_os")
+    }
+
+    fn field_ident(&self) -> &Ident {
+        if let Name::Derived(ident) = &self.group_id {
+            ident
+        } else {
+            panic!("internal error: field ident required");
+        }
     }
 
     /// generate methods from attributes on top of struct or enum

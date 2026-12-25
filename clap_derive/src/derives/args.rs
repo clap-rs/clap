@@ -24,6 +24,8 @@ use crate::utils::{Sp, Ty, inner_type, sub_type};
 
 pub(crate) fn derive_args(input: &DeriveInput) -> Result<TokenStream, syn::Error> {
     let ident = &input.ident;
+    let (_, ty_generics, _) = input.generics.split_for_impl();
+    let outer_type = quote!(#ident #ty_generics);
 
     match input.data {
         Data::Struct(DataStruct {
@@ -32,7 +34,7 @@ pub(crate) fn derive_args(input: &DeriveInput) -> Result<TokenStream, syn::Error
         }) => {
             let name = Name::Derived(ident.clone());
             let item = Item::from_args_struct(input, name)?;
-            let fields = collect_args_fields(&item, fields)?;
+            let fields = collect_args_fields(&item, fields, outer_type)?;
             gen_for_struct(&item, ident, &input.generics, &fields)
         }
         Data::Struct(DataStruct {
@@ -45,7 +47,12 @@ pub(crate) fn derive_args(input: &DeriveInput) -> Result<TokenStream, syn::Error
             let fields = fields
                 .iter()
                 .map(|field| {
-                    let item = Item::from_args_field(field, item.casing(), item.env_casing())?;
+                    let item = Item::from_args_field(
+                        field,
+                        item.casing(),
+                        item.env_casing(),
+                        outer_type.clone(),
+                    )?;
                     Ok((field, item))
                 })
                 .collect::<Result<Vec<_>, syn::Error>>()?;
@@ -781,12 +788,14 @@ pub(crate) fn raw_deprecated() -> TokenStream {
 pub(crate) fn collect_args_fields<'a>(
     item: &'a Item,
     fields: &'a FieldsNamed,
+    outer_type: TokenStream,
 ) -> Result<Vec<(&'a Field, Item)>, syn::Error> {
     fields
         .named
         .iter()
         .map(|field| {
-            let item = Item::from_args_field(field, item.casing(), item.env_casing())?;
+            let item =
+                Item::from_args_field(field, item.casing(), item.env_casing(), outer_type.clone())?;
             Ok((field, item))
         })
         .collect()

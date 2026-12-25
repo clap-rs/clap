@@ -58,11 +58,12 @@ pub(crate) fn gen_for_enum(
 
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
-    let from_arg_matches = gen_from_arg_matches(variants)?;
-    let update_from_arg_matches = gen_update_from_arg_matches(variants)?;
+    let outer_type = quote!(#item_name #ty_generics);
+    let from_arg_matches = gen_from_arg_matches(variants, outer_type.clone())?;
+    let update_from_arg_matches = gen_update_from_arg_matches(variants, outer_type.clone())?;
 
-    let augmentation = gen_augment(variants, item, false)?;
-    let augmentation_update = gen_augment(variants, item, true)?;
+    let augmentation = gen_augment(variants, item, false, outer_type.clone())?;
+    let augmentation_update = gen_augment(variants, item, true, outer_type)?;
     let has_subcommand = gen_has_subcommand(variants)?;
     let initial_app_methods = item.initial_top_level_methods();
     let final_app_methods = item.final_top_level_methods();
@@ -146,6 +147,7 @@ fn gen_augment(
     variants: &[(&Variant, Item)],
     parent_item: &Item,
     override_required: bool,
+    outer_type: TokenStream,
 ) -> Result<TokenStream, syn::Error> {
     use syn::Fields::{Named, Unit, Unnamed};
 
@@ -290,7 +292,7 @@ fn gen_augment(
                 let subcommand_var = Ident::new("__clap_subcommand", Span::call_site());
                 let (sub_augment, initial_app_methods, final_from_attrs) = match variant.fields {
                     Named(ref fields) => {
-                        let fields = collect_args_fields(item, fields)?;
+                        let fields = collect_args_fields(item, fields, outer_type.clone())?;
                         let sub_augment =
                             args::gen_augment(&fields, &subcommand_var, item, override_required)?;
                         (
@@ -438,7 +440,10 @@ fn gen_has_subcommand(variants: &[(&Variant, Item)]) -> Result<TokenStream, syn:
     Ok(genned)
 }
 
-fn gen_from_arg_matches(variants: &[(&Variant, Item)]) -> Result<TokenStream, syn::Error> {
+fn gen_from_arg_matches(
+    variants: &[(&Variant, Item)],
+    outer_type: TokenStream,
+) -> Result<TokenStream, syn::Error> {
     use syn::Fields::{Named, Unit, Unnamed};
 
     let subcommand_name_var = format_ident!("__clap_name");
@@ -506,7 +511,7 @@ fn gen_from_arg_matches(variants: &[(&Variant, Item)]) -> Result<TokenStream, sy
         let variant_name = &variant.ident;
         let constructor_block = match variant.fields {
             Named(ref fields) => {
-                let fields = collect_args_fields(item, fields)?;
+                let fields = collect_args_fields(item, fields, outer_type.clone())?;
                 args::gen_constructor(&fields)?
             },
             Unit => quote!(),
@@ -584,7 +589,10 @@ fn gen_from_arg_matches(variants: &[(&Variant, Item)]) -> Result<TokenStream, sy
     })
 }
 
-fn gen_update_from_arg_matches(variants: &[(&Variant, Item)]) -> Result<TokenStream, syn::Error> {
+fn gen_update_from_arg_matches(
+    variants: &[(&Variant, Item)],
+    outer_type: TokenStream,
+) -> Result<TokenStream, syn::Error> {
     use syn::Fields::{Named, Unit, Unnamed};
 
     let (flatten, variants): (Vec<_>, Vec<_>) = variants
@@ -614,7 +622,7 @@ fn gen_update_from_arg_matches(variants: &[(&Variant, Item)]) -> Result<TokenStr
                 let field_names = fields.named.iter().map(|field| {
                     field.ident.as_ref().unwrap()
                 }).collect::<Vec<_>>();
-                let fields = collect_args_fields(item, fields)?;
+                let fields = collect_args_fields(item, fields, outer_type.clone())?;
                 let update = args::gen_updater(&fields, false)?;
                 (quote!( { #( #field_names, )* }), quote!( { #update } ))
             }
