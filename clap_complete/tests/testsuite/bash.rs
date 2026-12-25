@@ -376,6 +376,44 @@ another  shell    bash     fish     zsh
         assert!(!actual.contains("foo"), "Actual output:\n{actual}");
     }
 
+    // Issue 6605 (https://github.com/clap-rs/clap/issues/6605)
+    {
+        use std::fs::File;
+        use std::path::Path;
+
+        let testdir = snapbox::dir::DirRoot::mutable_temp().unwrap();
+        let testdir_path = testdir.path().unwrap();
+
+        std::fs::create_dir_all(Path::new(testdir_path).join("Job [A]")).unwrap();
+        std::fs::create_dir_all(Path::new(testdir_path).join("Job A")).unwrap();
+        File::create(Path::new(testdir_path).join("Job [A]/library.json")).unwrap();
+        File::create(Path::new(testdir_path).join("Job A/library.json")).unwrap();
+        File::create(Path::new(testdir_path).join("a*b.txt")).unwrap();
+        File::create(Path::new(testdir_path).join("axb.txt")).unwrap();
+
+        let assert = snapbox::Assert::new().normalize_paths(false);
+
+        let input = format!(
+            "exhaustive hint --file {}/Job\\ \\[A\\]/l\t",
+            testdir_path.to_string_lossy()
+        );
+        let actual = runtime.complete(input.as_str(), &term).unwrap();
+        assert.eq(
+            actual,
+            snapbox::str!["[..]% exhaustive hint --file [..]/Job\\ A/library.json "],
+        );
+
+        let input = format!(
+            "exhaustive hint -f {}/a\\*\t",
+            testdir_path.to_string_lossy()
+        );
+        let actual = runtime.complete(input.as_str(), &term).unwrap();
+        assert.eq(
+            actual,
+            snapbox::str!["[..]% exhaustive hint -f [..]/a"],
+        );
+    }
+
     let input = "exhaustive hint --other \t";
     let expected = snapbox::str!["exhaustive hint --other         % exhaustive hint --other "];
     let actual = runtime.complete(input, &term).unwrap();
