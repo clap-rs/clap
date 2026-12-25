@@ -287,3 +287,34 @@ fn positional_required_group() {
         cmd,
     );
 }
+
+#[test]
+fn argument_help_line_breaks() {
+    let cmd = clap::Command::new("demo")
+        .arg(
+            clap::Arg::new("mode")
+                .long("mode")
+                .help_heading("Output settings")
+                .long_help("Choose a mode:\ncompact\n\n.detailed"),
+        )
+        .arg(clap::Arg::new("input").help("Read input:\nfile\nstdin"));
+
+    let mut default = Vec::new();
+    clap_mangen::Man::new(cmd.clone())
+        .render_options_section(&mut default)
+        .unwrap();
+    let default = String::from_utf8(default).unwrap();
+    assert!(!default.contains(".br\n"));
+    assert!(default.contains("Choose a mode:\ncompact\n\n\\&.detailed"));
+    assert!(default.contains("Read input:\nfile\nstdin"));
+
+    let mut preserved = Vec::new();
+    clap_mangen::Man::new(cmd)
+        .keep_line_breaks(true)
+        .render_options_section(&mut preserved)
+        .unwrap();
+    let preserved = String::from_utf8(preserved).unwrap();
+    let (_, output_settings) = preserved.split_once(".SH \"OUTPUT SETTINGS\"\n").unwrap();
+    assert!(output_settings.contains("Choose a mode:\n.br\ncompact\n.sp\n.br\n\\&.detailed"));
+    assert!(preserved.contains("Read input:\n.br\nfile\n.br\nstdin"));
+}

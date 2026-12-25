@@ -22,6 +22,7 @@ pub struct Man {
     date: String,
     source: String,
     manual: String,
+    keep_line_breaks: bool,
 }
 
 /// Build a [`Man`]
@@ -48,6 +49,7 @@ impl Man {
             date,
             source,
             manual,
+            keep_line_breaks: false,
         }
     }
 
@@ -93,6 +95,16 @@ impl Man {
     /// Override the default manual this page is a member of
     pub fn manual(mut self, manual: impl Into<String>) -> Self {
         self.manual = manual.into();
+        self
+    }
+
+    /// Preserve explicit line breaks in option and positional argument help.
+    ///
+    /// By default, the man page formatter reflows help text. Enable this when
+    /// the newlines in argument help are intentional, for example in a list.
+    /// The formatter can still wrap long lines.
+    pub fn keep_line_breaks(mut self, keep: bool) -> Self {
+        self.keep_line_breaks = keep;
         self
     }
 }
@@ -265,7 +277,7 @@ impl Man {
 
         if !args.is_empty() {
             roff.control("SH", ["OPTIONS"]);
-            render::options(roff, &args);
+            render::options(roff, &args, self.keep_line_breaks);
         }
 
         for heading in help_headings {
@@ -275,7 +287,7 @@ impl Man {
                 .partition(|&a| a.get_help_heading() == Some(heading));
 
             roff.control("SH", [heading.to_uppercase().as_str()]);
-            render::options(roff, &args);
+            render::options(roff, &args, self.keep_line_breaks);
         }
     }
 
