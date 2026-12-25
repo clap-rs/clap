@@ -47,6 +47,17 @@ fn cached_default_fn_name(field_ident: &Ident) -> Ident {
 }
 
 fn wrap_default_string(item: &Item, init: TokenStream, span: Span) -> TokenStream {
+    if !item.typeid_default_cache {
+        return quote_spanned!(span => {
+            static DEFAULT_VALUE: ::std::sync::OnceLock<::std::string::String> =
+                ::std::sync::OnceLock::new();
+            let s = DEFAULT_VALUE.get_or_init(|| {
+                #init
+            });
+            let s: &'static str = &*s;
+            s
+        });
+    }
     let scope = default_value_scope(item);
     let field_ident = item.field_ident();
     let marker = format_ident!("__clap_default_{}", field_ident, span = field_ident.span());
@@ -77,6 +88,17 @@ fn wrap_default_string(item: &Item, init: TokenStream, span: Span) -> TokenStrea
 }
 
 fn wrap_default_os_string(item: &Item, init: TokenStream, span: Span) -> TokenStream {
+    if !item.typeid_default_cache {
+        return quote_spanned!(span => {
+            static DEFAULT_VALUE: ::std::sync::OnceLock<::std::ffi::OsString> =
+                ::std::sync::OnceLock::new();
+            let s = DEFAULT_VALUE.get_or_init(|| {
+                #init
+            });
+            let s: &'static ::std::ffi::OsStr = &*s;
+            s
+        });
+    }
     let scope = default_value_scope(item);
     let field_ident = item.field_ident();
     let marker = format_ident!("__clap_default_{}", field_ident, span = field_ident.span());
@@ -118,14 +140,7 @@ fn wrap_default_values_str(
     value_enum: bool,
     span: Span,
 ) -> TokenStream {
-    let scope = default_value_scope(item);
     let field_ident = item.field_ident();
-    let marker = format_ident!("__clap_default_{}", field_ident, span = field_ident.span());
-    let cache_fn = format_ident!(
-        "__clap_cached_defaults_{}",
-        field_ident,
-        span = field_ident.span()
-    );
     let iter_body = if value_enum {
         quote! {
             iterable.into_iter().map(|val| {
@@ -140,6 +155,40 @@ fn wrap_default_values_str(
             iterable.into_iter().map(|val| val.borrow().to_string())
         }
     };
+    if !item.typeid_default_cache {
+        return quote_spanned!(span => {
+            {
+                fn iter_to_vals<T>(iterable: impl IntoIterator<Item = T>) -> impl Iterator<Item = ::std::string::String>
+                where
+                    T: ::std::borrow::Borrow<#inner_type>,
+                {
+                    #iter_body
+                }
+
+                static DEFAULT_STRINGS: ::std::sync::OnceLock<::std::vec::Vec<::std::string::String>> =
+                    ::std::sync::OnceLock::new();
+                static DEFAULT_VALUES: ::std::sync::OnceLock<::std::vec::Vec<&str>> =
+                    ::std::sync::OnceLock::new();
+                DEFAULT_VALUES
+                    .get_or_init(|| {
+                        DEFAULT_STRINGS
+                            .get_or_init(|| iter_to_vals(#expr).collect())
+                            .iter()
+                            .map(::std::string::String::as_str)
+                            .collect()
+                    })
+                    .iter()
+                    .copied()
+            }
+        });
+    }
+    let scope = default_value_scope(item);
+    let marker = format_ident!("__clap_default_{}", field_ident, span = field_ident.span());
+    let cache_fn = format_ident!(
+        "__clap_cached_defaults_{}",
+        field_ident,
+        span = field_ident.span()
+    );
     quote_spanned!(span => {
         #[allow(non_camel_case_types)]
         struct #marker;
@@ -186,14 +235,7 @@ fn wrap_default_values_os(
     value_enum: bool,
     span: Span,
 ) -> TokenStream {
-    let scope = default_value_scope(item);
     let field_ident = item.field_ident();
-    let marker = format_ident!("__clap_default_{}", field_ident, span = field_ident.span());
-    let cache_fn = format_ident!(
-        "__clap_cached_defaults_{}",
-        field_ident,
-        span = field_ident.span()
-    );
     let iter_body = if value_enum {
         quote! {
             iterable.into_iter().map(|val| {
@@ -209,6 +251,40 @@ fn wrap_default_values_os(
             iterable.into_iter().map(|val| val.borrow().into())
         }
     };
+    if !item.typeid_default_cache {
+        return quote_spanned!(span => {
+            {
+                fn iter_to_vals<T>(iterable: impl IntoIterator<Item = T>) -> impl Iterator<Item = ::std::ffi::OsString>
+                where
+                    T: ::std::borrow::Borrow<#inner_type>,
+                {
+                    #iter_body
+                }
+
+                static DEFAULT_STRINGS: ::std::sync::OnceLock<Vec<::std::ffi::OsString>> =
+                    ::std::sync::OnceLock::new();
+                static DEFAULT_VALUES: ::std::sync::OnceLock<Vec<&::std::ffi::OsStr>> =
+                    ::std::sync::OnceLock::new();
+                DEFAULT_VALUES
+                    .get_or_init(|| {
+                        DEFAULT_STRINGS
+                            .get_or_init(|| iter_to_vals(#expr).collect())
+                            .iter()
+                            .map(::std::ffi::OsString::as_os_str)
+                            .collect()
+                    })
+                    .iter()
+                    .copied()
+            }
+        });
+    }
+    let scope = default_value_scope(item);
+    let marker = format_ident!("__clap_default_{}", field_ident, span = field_ident.span());
+    let cache_fn = format_ident!(
+        "__clap_cached_defaults_{}",
+        field_ident,
+        span = field_ident.span()
+    );
     quote_spanned!(span => {
         #[allow(non_camel_case_types)]
         struct #marker;
@@ -253,6 +329,8 @@ fn wrap_default_values_os(
 pub(crate) struct Item {
     name: Name,
     outer_type: Option<TokenStream>,
+    /// Use a global `TypeId` cache for `default_value_t` (required when the parent type is generic).
+    typeid_default_cache: bool,
     casing: Sp<CasingStyle>,
     env_casing: Sp<CasingStyle>,
     ty: Option<Type>,
@@ -427,6 +505,7 @@ impl Item {
         struct_casing: Sp<CasingStyle>,
         env_casing: Sp<CasingStyle>,
         outer_type: TokenStream,
+        typeid_default_cache: bool,
     ) -> Result<Self, syn::Error> {
         let name = field.ident.clone().unwrap();
         let ident = field.ident.clone().unwrap();
@@ -442,6 +521,7 @@ impl Item {
             kind,
         );
         res.outer_type = Some(outer_type);
+        res.typeid_default_cache = typeid_default_cache;
         let parsed_attrs = ClapAttr::parse_all(&field.attrs)?;
         res.infer_kind(&parsed_attrs)?;
         res.push_attrs(&parsed_attrs)?;
@@ -491,6 +571,7 @@ impl Item {
         Self {
             name,
             outer_type: None,
+            typeid_default_cache: false,
             ty,
             casing,
             env_casing,
@@ -801,33 +882,34 @@ impl Item {
                         quote!(<#ty as ::std::default::Default>::default())
                     };
 
+                    let span = attr.name.span();
                     let val = if attrs
                         .iter()
                         .any(|a| a.magic == Some(MagicAttrName::ValueEnum))
                     {
                         wrap_default_string(
                             self,
-                            quote! {
+                            quote_spanned!(span => {
                                 let val: #ty = #val;
                                 clap::ValueEnum::to_possible_value(&val)
                                     .unwrap()
                                     .get_name()
                                     .to_owned()
-                            },
-                            attr.name.span(),
+                            }),
+                            span,
                         )
                     } else {
                         wrap_default_string(
                             self,
-                            quote! {
+                            quote_spanned!(span => {
                                 let val: #ty = #val;
                                 ::std::string::ToString::to_string(&val)
-                            },
-                            attr.name.span(),
+                            }),
+                            span,
                         )
                     };
 
-                    let raw_ident = Ident::new("default_value", attr.name.span());
+                    let raw_ident = Ident::new("default_value", span);
                     self.methods.push(Method::new(raw_ident, val));
                 }
 
@@ -908,33 +990,34 @@ impl Item {
                         quote!(<#ty as ::std::default::Default>::default())
                     };
 
+                    let span = attr.name.span();
                     let val = if attrs
                         .iter()
                         .any(|a| a.magic == Some(MagicAttrName::ValueEnum))
                     {
                         wrap_default_string(
                             self,
-                            quote! {
+                            quote_spanned!(span => {
                                 let val: #ty = #val;
                                 clap::ValueEnum::to_possible_value(&val)
                                     .unwrap()
                                     .get_name()
                                     .to_owned()
-                            },
-                            attr.name.span(),
+                            }),
+                            span,
                         )
                     } else {
                         wrap_default_os_string(
                             self,
-                            quote! {
+                            quote_spanned!(span => {
                                 let val: #ty = #val;
                                 ::std::ffi::OsString::from(val)
-                            },
-                            attr.name.span(),
+                            }),
+                            span,
                         )
                     };
 
-                    let raw_ident = Ident::new("default_value", attr.name.span());
+                    let raw_ident = Ident::new("default_value", span);
                     self.methods.push(Method::new(raw_ident, val));
                 }
 

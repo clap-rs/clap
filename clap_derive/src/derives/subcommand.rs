@@ -59,11 +59,20 @@ pub(crate) fn gen_for_enum(
     let (impl_generics, ty_generics, where_clause) = generics.split_for_impl();
 
     let outer_type = quote!(#item_name #ty_generics);
-    let from_arg_matches = gen_from_arg_matches(variants, outer_type.clone())?;
-    let update_from_arg_matches = gen_update_from_arg_matches(variants, outer_type.clone())?;
+    let typeid_default_cache = !generics.params.is_empty();
+    let from_arg_matches =
+        gen_from_arg_matches(variants, outer_type.clone(), typeid_default_cache)?;
+    let update_from_arg_matches =
+        gen_update_from_arg_matches(variants, outer_type.clone(), typeid_default_cache)?;
 
-    let augmentation = gen_augment(variants, item, false, outer_type.clone())?;
-    let augmentation_update = gen_augment(variants, item, true, outer_type)?;
+    let augmentation = gen_augment(
+        variants,
+        item,
+        false,
+        outer_type.clone(),
+        typeid_default_cache,
+    )?;
+    let augmentation_update = gen_augment(variants, item, true, outer_type, typeid_default_cache)?;
     let has_subcommand = gen_has_subcommand(variants)?;
     let initial_app_methods = item.initial_top_level_methods();
     let final_app_methods = item.final_top_level_methods();
@@ -148,6 +157,7 @@ fn gen_augment(
     parent_item: &Item,
     override_required: bool,
     outer_type: TokenStream,
+    typeid_default_cache: bool,
 ) -> Result<TokenStream, syn::Error> {
     use syn::Fields::{Named, Unit, Unnamed};
 
@@ -292,7 +302,12 @@ fn gen_augment(
                 let subcommand_var = Ident::new("__clap_subcommand", Span::call_site());
                 let (sub_augment, initial_app_methods, final_from_attrs) = match variant.fields {
                     Named(ref fields) => {
-                        let fields = collect_args_fields(item, fields, outer_type.clone())?;
+                        let fields = collect_args_fields(
+                            item,
+                            fields,
+                            outer_type.clone(),
+                            typeid_default_cache,
+                        )?;
                         let sub_augment =
                             args::gen_augment(&fields, &subcommand_var, item, override_required)?;
                         (
@@ -443,6 +458,7 @@ fn gen_has_subcommand(variants: &[(&Variant, Item)]) -> Result<TokenStream, syn:
 fn gen_from_arg_matches(
     variants: &[(&Variant, Item)],
     outer_type: TokenStream,
+    typeid_default_cache: bool,
 ) -> Result<TokenStream, syn::Error> {
     use syn::Fields::{Named, Unit, Unnamed};
 
@@ -511,7 +527,12 @@ fn gen_from_arg_matches(
         let variant_name = &variant.ident;
         let constructor_block = match variant.fields {
             Named(ref fields) => {
-                let fields = collect_args_fields(item, fields, outer_type.clone())?;
+                let fields = collect_args_fields(
+                    item,
+                    fields,
+                    outer_type.clone(),
+                    typeid_default_cache,
+                )?;
                 args::gen_constructor(&fields)?
             },
             Unit => quote!(),
@@ -592,6 +613,7 @@ fn gen_from_arg_matches(
 fn gen_update_from_arg_matches(
     variants: &[(&Variant, Item)],
     outer_type: TokenStream,
+    typeid_default_cache: bool,
 ) -> Result<TokenStream, syn::Error> {
     use syn::Fields::{Named, Unit, Unnamed};
 
@@ -622,7 +644,12 @@ fn gen_update_from_arg_matches(
                 let field_names = fields.named.iter().map(|field| {
                     field.ident.as_ref().unwrap()
                 }).collect::<Vec<_>>();
-                let fields = collect_args_fields(item, fields, outer_type.clone())?;
+                let fields = collect_args_fields(
+                    item,
+                    fields,
+                    outer_type.clone(),
+                    typeid_default_cache,
+                )?;
                 let update = args::gen_updater(&fields, false)?;
                 (quote!( { #( #field_names, )* }), quote!( { #update } ))
             }
