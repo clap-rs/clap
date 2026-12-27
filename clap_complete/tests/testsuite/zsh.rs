@@ -144,6 +144,77 @@ fn multi_value_option() {
 }
 
 #[test]
+fn multi_value_option_value_names() {
+    let name = "my-app";
+    let cmd = clap::Command::new(name)
+        .arg(
+            clap::Arg::new("decide")
+                .long("decide")
+                .help("decide with named values")
+                .value_names(["INSTANCE", "REF", "DECISION"])
+                .num_args(3),
+        )
+        .arg(
+            clap::Arg::new("repeat-last")
+                .long("repeat-last")
+                .help("repeat last value name")
+                .value_names(["FIRST", "SECOND"])
+                .num_args(3),
+        )
+        .arg(
+            clap::Arg::new("optional")
+                .long("optional")
+                .help("optional value names")
+                .value_names(["OPT_A", "OPT_B"])
+                .num_args(0..=2),
+        );
+    common::assert_matches(
+        snapbox::str![[r#"
+#compdef my-app
+
+autoload -U is-at-least
+
+_my-app() {
+    typeset -A opt_args
+    typeset -a _arguments_options
+    local ret=1
+
+    if is-at-least 5.2; then
+        _arguments_options=(-s -S -C)
+    else
+        _arguments_options=(-s -C)
+    fi
+
+    local context curcontext="$curcontext" state line
+    _arguments "${_arguments_options[@]}" : \
+'--decide=[decide with named values]:INSTANCE:_default:REF:_default:DECISION:_default' \
+'--repeat-last=[repeat last value name]:FIRST:_default:SECOND:_default:SECOND:_default' \
+'--optional=[optional value names]::OPT_A:_default' \
+'-h[Print help]' \
+'--help[Print help]' \
+&& ret=0
+}
+
+(( $+functions[_my-app_commands] )) ||
+_my-app_commands() {
+    local commands; commands=()
+    _describe -t commands 'my-app commands' commands "$@"
+}
+
+if [ "$funcstack[1]" = "_my-app" ]; then
+    _my-app "$@"
+else
+    compdef _my-app my-app
+fi
+
+"#]],
+        clap_complete::shells::Zsh,
+        cmd,
+        name,
+    );
+}
+
+#[test]
 fn optional_value_option() {
     let name = "my-app";
     let cmd = common::optional_value_option_command(name);
