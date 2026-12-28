@@ -33,9 +33,11 @@ where
     }
 
     pub(crate) fn insert_child(&mut self, parent: usize, child: T) -> usize {
-        let c_idx = self.0.len();
-        self.0.push(Child::new(child));
-        self.0[parent].children.push(c_idx);
+        assert!(parent < self.0.len(), "parent index out of bounds");
+        let c_idx = self.insert(child);
+        if !self.0[parent].children.contains(&c_idx) {
+            self.0[parent].children.push(c_idx);
+        }
         c_idx
     }
 
@@ -45,5 +47,29 @@ where
 
     pub(crate) fn contains(&self, req: &T) -> bool {
         self.0.iter().any(|r| r.id == *req)
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn insert_child_deduplicates_existing_node() {
+        let mut graph = ChildGraph::with_capacity(4);
+        let a_idx = graph.insert("a");
+        let group_idx = graph.insert("group");
+
+        let child_idx = graph.insert_child(group_idx, "a");
+        assert_eq!(child_idx, a_idx);
+        assert_eq!(
+            graph.iter().copied().collect::<Vec<_>>(),
+            vec!["a", "group"]
+        );
+
+        // Inserting the same child edge again does not duplicate the edge or node.
+        let child_idx_again = graph.insert_child(group_idx, "a");
+        assert_eq!(child_idx_again, a_idx);
+        assert_eq!(graph.0[group_idx].children, vec![a_idx]);
     }
 }
