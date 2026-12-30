@@ -144,6 +144,47 @@ fn multi_value_option() {
 }
 
 #[test]
+fn multi_value_names_option() {
+    let name = "my-app";
+    let cmd = clap::Command::new(name)
+        .arg(
+            clap::Arg::new("pair")
+                .long("pair")
+                .help("multi-valued option with distinct value names")
+                .value_names(["KEY", "VALUE", "EXTRA"])
+                .num_args(3)
+                .action(clap::ArgAction::Append),
+        )
+        .arg(
+            clap::Arg::new("range")
+                .long("range")
+                .help("open-ended multi-valued option with value names")
+                .value_names(["START", "END"])
+                .num_args(3..),
+        )
+        .arg(
+            clap::Arg::new("optional")
+                .long("optional")
+                .help("optional value with a value name")
+                .value_name("OPT")
+                .num_args(0..=1),
+        )
+        .arg(
+            clap::Arg::new("addr")
+                .long("addr")
+                .help("value names with zsh special characters")
+                .value_names(["HOST:PORT", "it's"])
+                .num_args(2),
+        );
+    common::assert_matches(
+        snapbox::file!["../snapshots/multi_value_names_option.zsh"],
+        clap_complete::shells::Zsh,
+        cmd,
+        name,
+    );
+}
+
+#[test]
 fn optional_value_option() {
     let name = "my-app";
     let cmd = common::optional_value_option_command(name);
