@@ -25,19 +25,19 @@ _my__app() {
         my__app)
             opts="-h --options --help"
             if [[ ${cur} == -* || ${COMP_CWORD} -eq 1 ]] ; then
-                COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+                IFS=$'\n' read -r -d '' -a COMPREPLY <<< "$(compgen -W "${opts}" -- "${cur}")" || true
                 return 0
             fi
             case "${prev}" in
                 --options)
-                    COMPREPLY=($(compgen -f "${cur}"))
+                    IFS=$'\n' read -r -d '' -a COMPREPLY <<< "$(compgen -f "${cur}")" || true
                     return 0
                     ;;
                 *)
                     COMPREPLY=()
                     ;;
             esac
-            COMPREPLY=( $(compgen -W "${opts}" -- "${cur}") )
+            IFS=$'\n' read -r -d '' -a COMPREPLY <<< "$(compgen -W "${opts}" -- "${cur}")" || true
             return 0
             ;;
     esac

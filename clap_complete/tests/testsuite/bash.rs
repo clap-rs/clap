@@ -293,42 +293,42 @@ fn path_candidates_are_not_glob_expanded() {
     assert_data_eq!(
         actual,
         snapbox::str![[r#"
-None "" --file: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
-None "" -f: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
-None "" --path: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
-None "" -p: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
-None "" --unknown: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
-None "" --exe: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
+None "" --file: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+None "" -f: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+None "" --path: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+None "" -p: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+None "" --unknown: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+None "" --exe: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
 None "set -f" --file: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
 None "set -f" -f: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
-None "set -f" --path: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
-None "set -f" -p: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
-None "set -f" --unknown: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
-None "set -f" --exe: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
-None "shopt -s nullglob" --file: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
-None "shopt -s nullglob" -f: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
-None "shopt -s nullglob" --path: 1 [Job] noglob=off ifs=$' /t/n'
-None "shopt -s nullglob" -p: 1 [Job] noglob=off ifs=$' /t/n'
-None "shopt -s nullglob" --unknown: 1 [Job] noglob=off ifs=$' /t/n'
-None "shopt -s nullglob" --exe: 1 [Job] noglob=off ifs=$' /t/n'
-Some("--posix") "" --file: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
-Some("--posix") "" -f: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
-Some("--posix") "" --path: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
-Some("--posix") "" -p: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
-Some("--posix") "" --unknown: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
-Some("--posix") "" --exe: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
+None "set -f" --path: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+None "set -f" -p: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+None "set -f" --unknown: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+None "set -f" --exe: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+None "shopt -s nullglob" --file: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+None "shopt -s nullglob" -f: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+None "shopt -s nullglob" --path: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+None "shopt -s nullglob" -p: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+None "shopt -s nullglob" --unknown: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+None "shopt -s nullglob" --exe: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "" --file: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "" -f: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "" --path: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "" -p: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "" --unknown: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "" --exe: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
 Some("--posix") "set -f" --file: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
 Some("--posix") "set -f" -f: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
-Some("--posix") "set -f" --path: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
-Some("--posix") "set -f" -p: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
-Some("--posix") "set -f" --unknown: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
-Some("--posix") "set -f" --exe: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
-Some("--posix") "shopt -s nullglob" --file: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
-Some("--posix") "shopt -s nullglob" -f: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
-Some("--posix") "shopt -s nullglob" --path: 1 [Job] noglob=off ifs=$' /t/n'
-Some("--posix") "shopt -s nullglob" -p: 1 [Job] noglob=off ifs=$' /t/n'
-Some("--posix") "shopt -s nullglob" --unknown: 1 [Job] noglob=off ifs=$' /t/n'
-Some("--posix") "shopt -s nullglob" --exe: 1 [Job] noglob=off ifs=$' /t/n'
+Some("--posix") "set -f" --path: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+Some("--posix") "set -f" -p: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+Some("--posix") "set -f" --unknown: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+Some("--posix") "set -f" --exe: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" --file: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" -f: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" --path: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" -p: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" --unknown: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" --exe: 1 [Job [A]/library.json] noglob=off ifs=$' /t/n'
 
 "#]]
     );
@@ -528,6 +528,38 @@ another  shell    bash     fish     zsh
         );
         let actual = runtime.complete(input.as_str(), &term).unwrap();
         assert!(!actual.contains("foo"), "Actual output:\n{actual}");
+    }
+
+    // Glob characters in a candidate path must not be pathname-expanded
+    {
+        use std::fs::File;
+        use std::path::Path;
+
+        let testdir = snapbox::dir::DirRoot::mutable_temp().unwrap();
+        let testdir_path = testdir.path().unwrap();
+
+        std::fs::create_dir_all(Path::new(testdir_path).join("Job [A]")).unwrap();
+        std::fs::create_dir_all(Path::new(testdir_path).join("Job A")).unwrap();
+        File::create(Path::new(testdir_path).join("Job [A]/library.json")).unwrap();
+        File::create(Path::new(testdir_path).join("Job A/library.json")).unwrap();
+
+        // `--file` is `FilePath`, `--path` is `AnyPath` (the `PathBuf` default)
+        // and `-p` exercises the short arm.
+        for (flag, expected) in [
+            ("--file", r"Job\ \[A\]/library.json"),
+            ("--path", r"Job [A]/library.json"),
+            ("-p", r"Job [A]/library.json"),
+        ] {
+            let input = format!(
+                "exhaustive hint {flag} {}/Job\\ \\[A\\]/l\t",
+                testdir_path.to_string_lossy()
+            );
+            let actual = runtime.complete(input.as_str(), &term).unwrap();
+            assert!(
+                actual.contains(expected) && !actual.contains("Job A"),
+                "flag: {flag}\nActual output:\n{actual}"
+            );
+        }
     }
 
     let input = "exhaustive hint --other \t";
@@ -745,3 +777,35 @@ fn complete_dynamic_dir_no_trailing_space() {
     assert_data_eq!(actual, expected);
 }
 
+#[test]
+#[cfg(all(unix, feature = "unstable-dynamic"))]
+#[cfg(feature = "unstable-shell-tests")]
+fn complete_dynamic_path_not_glob_expanded() {
+    use std::fs::File;
+
+    if !common::has_command(CMD) {
+        return;
+    }
+
+    let testdir = snapbox::dir::DirRoot::mutable_temp().unwrap();
+    let testdir_path = testdir.path().unwrap();
+
+    // `Job [A]` is also a glob that matches `Job A`.
+    std::fs::create_dir_all(testdir_path.join("Job [A]")).unwrap();
+    std::fs::create_dir_all(testdir_path.join("Job A")).unwrap();
+    File::create(testdir_path.join("Job [A]/library.json")).unwrap();
+    File::create(testdir_path.join("Job A/library.json")).unwrap();
+
+    let term = completest::Term::new();
+    let mut runtime = common::load_runtime::<RuntimeBuilder>("dynamic-env", "exhaustive");
+
+    let input = format!(
+        "exhaustive hint --file '{}/Job [A]/l\t",
+        testdir_path.to_string_lossy()
+    );
+    let actual = runtime.complete(input.as_str(), &term).unwrap();
+    assert!(
+        actual.contains("Job [A]/library.json") && !actual.contains("Job A"),
+        "Actual output:\n{actual}"
+    );
+}

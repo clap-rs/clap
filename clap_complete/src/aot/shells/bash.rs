@@ -57,7 +57,7 @@ impl Generator for Bash {
         {cmd})
             opts=\"{name_opts}\"
             if [[ ${{cur}} == -* || ${{COMP_CWORD}} -eq 1 ]] ; then
-                COMPREPLY=( $(compgen -W \"${{opts}}\" -- \"${{cur}}\") )
+                IFS=$'\\n' read -r -d '' -a COMPREPLY <<< \"$(compgen -W \"${{opts}}\" -- \"${{cur}}\")\" || true
                 return 0
             fi
             case \"${{prev}}\" in{name_opts_details}
@@ -65,7 +65,7 @@ impl Generator for Bash {
                     COMPREPLY=()
                     ;;
             esac
-            COMPREPLY=( $(compgen -W \"${{opts}}\" -- \"${{cur}}\") )
+            IFS=$'\\n' read -r -d '' -a COMPREPLY <<< \"$(compgen -W \"${{opts}}\" -- \"${{cur}}\")\" || true
             return 0
             ;;{subcmd_details}
     esac
@@ -148,7 +148,7 @@ fn subcommand_details(cmd: &Command) -> String {
             "{subcmd})
             opts=\"{sc_opts}\"
             if [[ ${{cur}} == -* || ${{COMP_CWORD}} -eq {level} ]] ; then
-                COMPREPLY=( $(compgen -W \"${{opts}}\" -- \"${{cur}}\") )
+                IFS=$'\\n' read -r -d '' -a COMPREPLY <<< \"$(compgen -W \"${{opts}}\" -- \"${{cur}}\")\" || true
                 return 0
             fi
             case \"${{prev}}\" in{opts_details}
@@ -156,7 +156,7 @@ fn subcommand_details(cmd: &Command) -> String {
                     COMPREPLY=()
                     ;;
             esac
-            COMPREPLY=( $(compgen -W \"${{opts}}\" -- \"${{cur}}\") )
+            IFS=$'\\n' read -r -d '' -a COMPREPLY <<< \"$(compgen -W \"${{opts}}\" -- \"${{cur}}\")\" || true
             return 0
             ;;",
             subcmd = sc.replace('-', CMD_SEP),
@@ -183,94 +183,69 @@ fn option_details_for_path(cmd: &Command, path: &str) -> String {
             _ => None,
         };
 
-        if let Some(longs) = o.get_long_and_visible_aliases() {
-            opts.extend(longs.iter().map(|long| {
-                let mut v = vec![format!("--{})", long)];
-
-                if o.get_value_hint() == ValueHint::FilePath {
-                    v.extend([
-                        "local oldifs".to_owned(),
-                        r#"if [ -n "${IFS+x}" ]; then"#.to_owned(),
-                        r#"    oldifs="$IFS""#.to_owned(),
-                        "fi".to_owned(),
-                        r#"IFS=$'\n'"#.to_owned(),
-                        format!("COMPREPLY=({})", vals_for(o)),
-                        r#"if [ -n "${oldifs+x}" ]; then"#.to_owned(),
-                        r#"    IFS="$oldifs""#.to_owned(),
-                        "fi".to_owned(),
-                    ]);
-                } else {
-                    v.push(format!("COMPREPLY=({})", vals_for(o)));
-                }
-
-                if let Some(copt) = compopt {
-                    v.extend([
-                        r#"if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then"#.to_owned(),
-                        format!("    {copt}"),
-                        "fi".to_owned(),
-                    ]);
-                }
-
-                v.extend(["return 0", ";;"].iter().map(|s| (*s).to_owned()));
-                v.join("\n                    ")
-            }));
+        // Built once per option so the long and short arms can't drift apart.
+        let mut body = vec![compreply_for(o)];
+        if let Some(copt) = compopt {
+            body.extend([
+                r#"if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then"#.to_owned(),
+                format!("    {copt}"),
+                "fi".to_owned(),
+            ]);
         }
+        body.extend(["return 0", ";;"].iter().map(|s| (*s).to_owned()));
 
-        if let Some(shorts) = o.get_short_and_visible_aliases() {
-            opts.extend(shorts.iter().map(|short| {
-                let mut v = vec![format!("-{})", short)];
-
-                if o.get_value_hint() == ValueHint::FilePath {
-                    v.extend([
-                        "local oldifs".to_owned(),
-                        r#"if [ -n "${IFS+x}" ]; then"#.to_owned(),
-                        r#"    oldifs="$IFS""#.to_owned(),
-                        "fi".to_owned(),
-                        r#"IFS=$'\n'"#.to_owned(),
-                        format!("COMPREPLY=({})", vals_for(o)),
-                        r#"if [ -n "${oldifs+x}" ]; then"#.to_owned(),
-                        r#"    IFS="$oldifs""#.to_owned(),
-                        "fi".to_owned(),
-                    ]);
-                } else {
-                    v.push(format!("COMPREPLY=({})", vals_for(o)));
-                }
-
-                if let Some(copt) = compopt {
-                    v.extend([
-                        r#"if [[ "${BASH_VERSINFO[0]}" -ge 4 ]]; then"#.to_owned(),
-                        format!("    {copt}"),
-                        "fi".to_owned(),
-                    ]);
-                }
-
-                v.extend(["return 0", ";;"].iter().map(|s| (*s).to_owned()));
-                v.join("\n                    ")
-            }));
-        }
+        let longs = o
+            .get_long_and_visible_aliases()
+            .into_iter()
+            .flatten()
+            .map(|long| format!("--{long})"));
+        let shorts = o
+            .get_short_and_visible_aliases()
+            .into_iter()
+            .flatten()
+            .map(|short| format!("-{short})"));
+        opts.extend(longs.chain(shorts).map(|pattern| {
+            std::iter::once(pattern)
+                .chain(body.iter().cloned())
+                .collect::<Vec<_>>()
+                .join("\n                    ")
+        }));
     }
 
     opts.join("\n                ")
 }
 
-fn vals_for(o: &Arg) -> String {
-    debug!("vals_for: o={}", o.get_id());
+/// Populate `COMPREPLY` with one candidate per line of `cmd`'s output.
+///
+/// `COMPREPLY=($(cmd))` splits the output and then glob-expands every
+/// candidate, so a path like `Job [A]` turns into `Job A` (or disappears
+/// under `nullglob`). `read -a` splits on `IFS` without pathname expansion,
+/// and the `IFS` assignment only applies to `read`, so there is no global
+/// shell state (`IFS`, `set -f`) to save and restore. `read -d ''` always
+/// hits end of input and returns non-zero, hence `|| true` for `set -e`.
+fn compreply_from(cmd: &str) -> String {
+    format!(r#"IFS=$'\n' read -r -d '' -a COMPREPLY <<< "$({cmd})" || true"#)
+}
+
+fn compreply_for(o: &Arg) -> String {
+    debug!("compreply_for: o={}", o.get_id());
 
     if let Some(vals) = utils::possible_values(o) {
-        format!(
-            "$(compgen -W \"{}\" -- \"${{cur}}\")",
+        compreply_from(&format!(
+            "compgen -W \"{}\" -- \"${{cur}}\"",
             vals.iter()
                 .filter(|pv| !pv.is_hide_set())
                 .map(|n| n.get_name())
                 .collect::<Vec<_>>()
                 .join(" ")
-        )
+        ))
     } else if o.get_value_hint() == ValueHint::DirPath {
-        String::from("") // should be empty to avoid duplicate candidates
+        // should be empty to avoid duplicate candidates
+        String::from("COMPREPLY=()")
     } else if o.get_value_hint() == ValueHint::Other {
-        String::from("\"${cur}\"")
+        String::from(r#"COMPREPLY=("${cur}")"#)
     } else {
-        String::from("$(compgen -f \"${cur}\")")
+        compreply_from(r#"compgen -f "${cur}""#)
     }
 }
 
