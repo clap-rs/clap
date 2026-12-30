@@ -195,7 +195,7 @@ fn subcommand_last() {
 #[cfg(unix)]
 fn sources_under_posix_mode_bash() {
     let name = "my-app";
-    let mut cmd = clap::Command::new(name);
+    let mut cmd = common::value_hint_command(name);
 
     let mut script = vec![];
     clap_complete::generate(clap_complete::shells::Bash, &mut cmd, name, &mut script);
@@ -245,6 +245,160 @@ fn source_under_posix_mode(script: &std::path::Path) -> Option<String> {
         .map(|(_, message)| message)
         .unwrap_or(&stderr);
     Some(complaint.trim_end().to_owned())
+}
+
+#[test]
+#[cfg(unix)]
+fn path_candidates_are_not_glob_expanded() {
+    use std::fs::File;
+
+    let name = "my-app";
+    let mut cmd = common::value_hint_command(name);
+
+    let mut script = vec![];
+    clap_complete::generate(clap_complete::shells::Bash, &mut cmd, name, &mut script);
+
+    let testdir = snapbox::dir::DirRoot::mutable_temp().unwrap();
+    let testdir_path = testdir.path().unwrap();
+    let script_path = testdir_path.join("my-app.bash");
+    std::fs::write(&script_path, script).unwrap();
+
+    // `Job [A]` is also a glob that matches `Job A`.
+    std::fs::create_dir_all(testdir_path.join("Job [A]")).unwrap();
+    std::fs::create_dir_all(testdir_path.join("Job A")).unwrap();
+    File::create(testdir_path.join("Job [A]/library.json")).unwrap();
+    File::create(testdir_path.join("Job A/library.json")).unwrap();
+
+    let mut actual = String::new();
+    for mode in [None, Some("--posix")] {
+        for setup in ["", "set -f", "shopt -s nullglob"] {
+            for flag in ["--file", "-f", "--path", "-p", "--unknown", "--exe"] {
+                let Some(output) = run_completion(
+                    &script_path,
+                    testdir_path,
+                    mode,
+                    setup,
+                    &[name, flag, "Job [A]/l"],
+                ) else {
+                    return;
+                };
+                actual.push_str(&format!(
+                    "{mode:?} {setup:?} {flag}: {}\n",
+                    output.trim_end()
+                ));
+            }
+        }
+    }
+
+    assert_data_eq!(
+        actual,
+        snapbox::str![[r#"
+None "" --file: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
+None "" -f: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
+None "" --path: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
+None "" -p: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
+None "" --unknown: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
+None "" --exe: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
+None "set -f" --file: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+None "set -f" -f: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+None "set -f" --path: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
+None "set -f" -p: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
+None "set -f" --unknown: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
+None "set -f" --exe: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
+None "shopt -s nullglob" --file: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
+None "shopt -s nullglob" -f: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
+None "shopt -s nullglob" --path: 1 [Job] noglob=off ifs=$' /t/n'
+None "shopt -s nullglob" -p: 1 [Job] noglob=off ifs=$' /t/n'
+None "shopt -s nullglob" --unknown: 1 [Job] noglob=off ifs=$' /t/n'
+None "shopt -s nullglob" --exe: 1 [Job] noglob=off ifs=$' /t/n'
+Some("--posix") "" --file: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "" -f: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "" --path: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "" -p: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "" --unknown: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "" --exe: 2 [Job][[A]/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "set -f" --file: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+Some("--posix") "set -f" -f: 1 [Job [A]/library.json] noglob=on ifs=$' /t/n'
+Some("--posix") "set -f" --path: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
+Some("--posix") "set -f" -p: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
+Some("--posix") "set -f" --unknown: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
+Some("--posix") "set -f" --exe: 2 [Job][[A]/library.json] noglob=on ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" --file: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" -f: 1 [Job A/library.json] noglob=off ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" --path: 1 [Job] noglob=off ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" -p: 1 [Job] noglob=off ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" --unknown: 1 [Job] noglob=off ifs=$' /t/n'
+Some("--posix") "shopt -s nullglob" --exe: 1 [Job] noglob=off ifs=$' /t/n'
+
+"#]]
+    );
+
+    // No candidates leaves `COMPREPLY` empty rather than holding an empty string
+    let actual = run_completion(
+        &script_path,
+        testdir_path,
+        None,
+        "",
+        &[name, "--path", "nomatch"],
+    )
+    .unwrap();
+    assert_data_eq!(actual.trim_end(), snapbox::str!["0 [] noglob=off ifs=$' /t/n'"]);
+}
+
+/// Call the completion function from `script` directly for `words` (the last
+/// one is the word being completed) and report the resulting `COMPREPLY`
+/// along with the caller's noglob and `IFS` state afterwards.
+///
+/// Returns `None` when bash is not installed.
+#[cfg(unix)]
+fn run_completion(
+    script: &std::path::Path,
+    cwd: &std::path::Path,
+    mode: Option<&str>,
+    setup: &str,
+    words: &[&str],
+) -> Option<String> {
+    let probe = std::process::Command::new("bash")
+        .arg("--version")
+        .output()
+        .ok()?;
+    if !probe.status.success() {
+        return None;
+    }
+
+    let body = format!(
+        r#"
+source "$1"
+shift
+{setup}
+COMP_WORDS=("$@")
+COMP_CWORD=$(( $# - 1 ))
+_my__app "$1" "${{COMP_WORDS[COMP_CWORD]}}" "${{COMP_WORDS[COMP_CWORD-1]}}" 2>/dev/null
+printf '%s ' "${{#COMPREPLY[@]}}"
+printf '[%s]' "${{COMPREPLY[@]}}"
+case "$-" in *f*) printf ' noglob=on' ;; *) printf ' noglob=off' ;; esac
+printf ' ifs=%q\n' "$IFS"
+"#
+    );
+    let mut command = std::process::Command::new("bash");
+    if let Some(mode) = mode {
+        command.arg(mode);
+    }
+    let output = command
+        .current_dir(cwd)
+        .arg("-c")
+        .arg(body)
+        .arg("bash")
+        .arg(script)
+        .args(words)
+        .output()
+        .unwrap();
+    assert!(
+        output.stderr.is_empty(),
+        "{}",
+        String::from_utf8_lossy(&output.stderr)
+    );
+    Some(String::from_utf8_lossy(&output.stdout).into_owned())
 }
 
 #[test]
@@ -590,3 +744,4 @@ fn complete_dynamic_dir_no_trailing_space() {
     let actual = runtime.complete(input, &term).unwrap();
     assert_data_eq!(actual, expected);
 }
+
