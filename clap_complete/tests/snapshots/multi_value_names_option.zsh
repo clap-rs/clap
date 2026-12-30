@@ -15,10 +15,10 @@ _my-app() {
 
     local context curcontext="$curcontext" state line
     _arguments "${_arguments_options[@]}" : \
-'*--pair=[multi-valued option with distinct value names]:KEY:_default:KEY:_default:KEY:_default' \
-'--range=[open-ended multi-valued option with value names]:START:_default:START:_default:START:_default' \
+'*--pair=[multi-valued option with distinct value names]:KEY:_default:VALUE:_default:EXTRA:_default' \
+'--range=[open-ended multi-valued option with value names]:START:_default:END:_default:END:_default' \
 '--optional=[optional value with a value name]::OPT:_default' \
-'--addr=[value names with zsh special characters]:HOST:PORT:_default:HOST:PORT:_default' \
+'--addr=[value names with zsh special characters]:HOST\:PORT:_default:it'\''s:_default' \
 '-h[Print help]' \
 '--help[Print help]' \
 && ret=0
