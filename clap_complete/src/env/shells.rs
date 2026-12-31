@@ -339,15 +339,22 @@ Register-ArgumentCompleter -Native -CommandName {bin} -ScriptBlock {{
     $prev = $env:{var};
     $env:{var} = "powershell";
 
-    $args = $commandAst.Extent.Text
-    $args = $args.Substring(0, [math]::Min($cursorPosition, $args.Length));
+    $elements = [System.Collections.Generic.List[string]]::new()
+    foreach ($element in $commandAst.CommandElements) {{
+        if ($element.Extent.StartOffset -ge $cursorPosition) {{
+            break
+        }}
+        if ($element -is [System.Management.Automation.Language.StringConstantExpressionAst]) {{
+            $elements.Add($element.Value)
+        }} else {{
+            $elements.Add($element.Extent.Text)
+        }}
+    }}
     if ($wordToComplete -eq "") {{
-        $args += " ''";
+        $elements.Add("")
     }}
 
-    $results = Invoke-Expression @"
-& {completer} -- $args
-"@;
+    $results = & {completer} -- @elements;
     if ($null -eq $prev) {{
         Remove-Item Env:\{var};
     }} else {{
@@ -560,6 +567,28 @@ mod tests {
         assert_data_eq!(
             script.trim(),
             snapbox::str![r#"complete [..] "([..] '/path with a space/completer' [..])""#]
+        );
+    }
+
+    #[test]
+    #[cfg(feature = "unstable-dynamic")]
+    fn powershell_env_completer_does_not_reevaluate_the_command_line() {
+        let mut buf = Vec::new();
+        Powershell
+            .write_registration("COMPLETE", "mycmd", "mycmd", "mycmd", &mut buf)
+            .expect("write_registration failed");
+        let script = String::from_utf8(buf).expect("Invalid UTF-8");
+        assert!(
+            !script.contains("Invoke-Expression"),
+            "completion must not re-evaluate the typed command line"
+        );
+        assert!(
+            !script.contains("$commandAst.Extent.Text"),
+            "completion must not pass redirections back through the shell"
+        );
+        assert!(
+            script.contains("$commandAst.CommandElements"),
+            "completion should pass parsed command elements"
         );
     }
 
