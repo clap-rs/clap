@@ -459,6 +459,43 @@ For more information, try '--help'.
 }
 
 #[test]
+#[cfg(feature = "suggestions")]
+#[cfg(feature = "error-context")]
+fn did_you_mean_hidden_alias() {
+    static DYM: &str = "\
+error: unexpected argument '--colour-mod' found
+
+  tip: a similar argument exists: '--highlight'
+
+Usage: clap-test --highlight <highlight>
+
+For more information, try '--help'.
+";
+
+    let cmd = Command::new("clap-test").arg(arg!(--highlight <highlight>).alias("colour-mode"));
+    utils::assert_output(cmd, "clap-test --colour-mod=foo", DYM, true);
+}
+
+#[test]
+#[cfg(feature = "suggestions")]
+#[cfg(feature = "error-context")]
+fn did_you_mean_visible_alias() {
+    static DYM: &str = "\
+error: unexpected argument '--colour-mod' found
+
+  tip: a similar argument exists: '--colour-mode'
+
+Usage: clap-test --highlight <highlight>
+
+For more information, try '--help'.
+";
+
+    let cmd =
+        Command::new("clap-test").arg(arg!(--highlight <highlight>).visible_alias("colour-mode"));
+    utils::assert_output(cmd, "clap-test --colour-mod=foo", DYM, true);
+}
+
+#[test]
 fn issue_1047_min_zero_vals_default_val() {
     let m = Command::new("foo")
         .arg(

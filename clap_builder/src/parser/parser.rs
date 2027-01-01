@@ -1584,7 +1584,14 @@ impl Parser<'_> {
                 }
             }
         }
-        let did_you_mean = did_you_mean.map(|(arg, cmd)| (format!("--{arg}"), cmd));
+        let did_you_mean = did_you_mean.map(|(flag, sub)| {
+            // A subcommand's flag was looked up there
+            let flag = match sub {
+                Some(_) => flag,
+                None => suggestions::documented_flag(self.cmd, flag),
+            };
+            (format!("--{flag}"), sub)
+        });
 
         let required = self.cmd.required_graph();
         let used: Vec<Id> = matcher

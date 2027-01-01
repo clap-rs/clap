@@ -160,6 +160,28 @@ For more information, try '--help'.
 #[test]
 #[cfg(feature = "suggestions")]
 #[cfg(feature = "error-context")]
+fn subcmd_did_you_mean_output_arg_hidden_alias() {
+    static EXPECTED: &str = "\
+error: unexpected argument '--colour-mod' found
+
+  tip: 'subcmd --highlight' exists
+
+Usage: dym [COMMAND]
+
+For more information, try '--help'.
+";
+
+    let cmd = Command::new("dym").subcommand(
+        Command::new("subcmd")
+            .defer(|cmd| cmd.arg(arg!(--highlight <highlight> "tests").alias("colour-mode"))),
+    );
+
+    utils::assert_output(cmd, "dym --colour-mod subcmd", EXPECTED, true);
+}
+
+#[test]
+#[cfg(feature = "suggestions")]
+#[cfg(feature = "error-context")]
 fn subcmd_did_you_mean_output_arg_false_positives() {
     static EXPECTED: &str = "\
 error: unexpected argument '--subcmarg' found
