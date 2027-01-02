@@ -346,6 +346,17 @@ fn flag_subcommand_long() {
 }
 
 #[test]
+fn flag_subcommand_long_with_value() {
+    let matches = Command::new("test")
+        .subcommand(
+            Command::new("some").long_flag("some")
+        )
+        .try_get_matches_from(["prog", "--some=value"])
+        .unwrap_err();
+    assert_eq!(matches.kind(), ErrorKind::TooManyValues);
+}
+
+#[test]
 fn flag_subcommand_long_with_alias() {
     let matches = Command::new("test")
         .subcommand(

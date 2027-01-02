@@ -861,7 +861,29 @@ impl<'cmd> Parser<'cmd> {
                 )
             }
         } else if let Some(sc_name) = self.possible_long_flag_subcommand(long_arg) {
-            Ok(ParseResult::FlagSubCommand(sc_name.to_owned()))
+            if let Some(rest) = long_value {
+                let required = self.cmd.required_graph();
+                let used: Vec<Id> = matcher
+                    .arg_ids()
+                    .filter(|arg_id| {
+                        matcher.check_explicit(arg_id, &crate::builder::ArgPredicate::IsPresent)
+                    })
+                    .filter(|&n| {
+                        self.cmd
+                            .find(n)
+                            .map(|a| !(a.is_hide_set() || required.contains(a.get_id())))
+                            .unwrap_or(true)
+                    })
+                    .cloned()
+                    .collect();
+                Ok(ParseResult::UnneededAttachedValue {
+                    rest: rest.to_string_lossy().into_owned(),
+                    used,
+                    arg: format!("--{long_arg}"),
+                })
+            } else {
+                Ok(ParseResult::FlagSubCommand(sc_name.to_owned()))
+            }
         } else if self
             .cmd
             .get_keymap()
