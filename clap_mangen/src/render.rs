@@ -218,7 +218,7 @@ fn override_synopsis(roff: &mut Roff, name: &str, usage: &str) {
     }
 }
 
-pub(crate) fn options(roff: &mut Roff, items: &[&Arg]) {
+pub(crate) fn options(roff: &mut Roff, items: &[&Arg], keep_line_breaks: bool) {
     let mut sorted_items = items.to_vec();
     sorted_items.sort_by_key(|opt| option_sort_key(opt));
 
@@ -262,18 +262,16 @@ pub(crate) fn options(roff: &mut Roff, items: &[&Arg]) {
             header.push(roman(defs));
         }
 
-        let mut body = vec![];
-        let mut arg_help_written = false;
-        if let Some(help) = option_help(opt) {
-            arg_help_written = true;
-            body.push(roman(help.to_string()));
-        }
-
+        let help = option_help(opt);
         roff.control("TP", []);
         roff.text(header);
-        roff.text(body);
+        if let Some(help) = help {
+            render_argument_help(roff, &help.to_string(), keep_line_breaks);
+        } else {
+            roff.text([]);
+        }
 
-        possible_options(roff, opt, arg_help_written);
+        possible_options(roff, opt, help.is_some());
 
         if let Some(env) = option_environment(opt) {
             roff.control("RS", []);
@@ -297,16 +295,14 @@ pub(crate) fn options(roff: &mut Roff, items: &[&Arg]) {
             header.push(roman(format!(" {defs}")));
         }
 
-        let mut body = vec![];
-        let mut arg_help_written = false;
-        if let Some(help) = option_help(pos) {
-            body.push(roman(help.to_string()));
-            arg_help_written = true;
-        }
-
+        let help = option_help(pos);
         roff.control("TP", []);
         roff.text(header);
-        roff.text(body);
+        if let Some(help) = help {
+            render_argument_help(roff, &help.to_string(), keep_line_breaks);
+        } else {
+            roff.text([]);
+        }
 
         if let Some(env) = option_environment(pos) {
             roff.control("RS", []);
@@ -314,7 +310,25 @@ pub(crate) fn options(roff: &mut Roff, items: &[&Arg]) {
             roff.control("RE", []);
         }
 
-        possible_options(roff, pos, arg_help_written);
+        possible_options(roff, pos, help.is_some());
+    }
+}
+
+fn render_argument_help(roff: &mut Roff, help: &str, keep_line_breaks: bool) {
+    if !keep_line_breaks {
+        roff.text([roman(help)]);
+        return;
+    }
+
+    for (index, line) in help.lines().enumerate() {
+        if line.trim().is_empty() {
+            roff.control("sp", []);
+        } else {
+            if index != 0 {
+                roff.control("br", []);
+            }
+            roff.text([roman(line)]);
+        }
     }
 }
 
