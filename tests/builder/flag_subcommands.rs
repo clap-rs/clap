@@ -430,6 +430,52 @@ fn flag_subcommand_multiple() {
         .expect("defaulted by clap"));
 }
 
+#[test]
+fn flag_subcommand_multiple_separate_groups() {
+    let cmd = Command::new("test").arg(Arg::new("name")).subcommand(
+        Command::new("add")
+            .short_flag('a')
+            .arg(Arg::new("option").short('o'))
+            .arg(arg!(-f --flag "some flag").action(ArgAction::SetTrue))
+            .subcommand(
+                Command::new("config")
+                    .short_flag('c')
+                    .arg(arg!(-s --save "save").action(ArgAction::SetTrue))
+                    .arg(arg!(-r --reset "reset").action(ArgAction::SetTrue)),
+            ),
+    );
+
+    // Issue #4282: short flag subcommand with attached option value followed by
+    // a separate short-flag subcommand group.
+    let matches = cmd
+        .clone()
+        .try_get_matches_from(vec!["myprog", "somename", "-aoa", "-cs"])
+        .unwrap();
+    assert_eq!(
+        matches.get_one::<String>("name").map(String::as_str),
+        Some("somename")
+    );
+    let add_matches = matches.subcommand_matches("add").unwrap();
+    assert_eq!(
+        add_matches.get_one::<String>("option").map(String::as_str),
+        Some("a")
+    );
+    let cfg_matches = add_matches.subcommand_matches("config").unwrap();
+    assert!(*cfg_matches.get_one::<bool>("save").unwrap());
+    assert!(!*cfg_matches.get_one::<bool>("reset").unwrap());
+
+    // Short flag subcommand with boolean flag followed by a separate short-flag
+    // subcommand group.
+    let matches = cmd
+        .try_get_matches_from(vec!["myprog", "-af", "-csr"])
+        .unwrap();
+    let add_matches = matches.subcommand_matches("add").unwrap();
+    assert!(*add_matches.get_one::<bool>("flag").unwrap());
+    let cfg_matches = add_matches.subcommand_matches("config").unwrap();
+    assert!(*cfg_matches.get_one::<bool>("save").unwrap());
+    assert!(*cfg_matches.get_one::<bool>("reset").unwrap());
+}
+
 #[cfg(debug_assertions)]
 #[test]
 #[should_panic = "the \'-f\' short flag for the \'test\' argument conflicts with the short flag for \'some\' subcommand"]
