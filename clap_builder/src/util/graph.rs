@@ -33,9 +33,15 @@ where
     }
 
     pub(crate) fn insert_child(&mut self, parent: usize, child: T) -> usize {
-        let c_idx = self.0.len();
-        self.0.push(Child::new(child));
-        self.0[parent].children.push(c_idx);
+        assert!(
+            parent < self.0.len(),
+            "parent index {parent} out of bounds for graph of length {}",
+            self.0.len()
+        );
+        let c_idx = self.insert(child);
+        if !self.0[parent].children.contains(&c_idx) {
+            self.0[parent].children.push(c_idx);
+        }
         c_idx
     }
 
