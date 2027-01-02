@@ -451,7 +451,7 @@ function _clap_dynamic_completer_NAME() {
             fi
         done
         [[ -n $dirs ]] && _describe -V 'values' dirs -S '/' -r '/'
-        [[ -n $other ]] && _describe -V 'values' other
+        [[ -n $other ]] && _describe -V 'values' other -Q
     fi
 }
 
