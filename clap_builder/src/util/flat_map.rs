@@ -168,8 +168,9 @@ impl<'a, K: 'a, V: 'a> Entry<'a, K, V> {
         match self {
             Entry::Occupied(entry) => &mut entry.v.values[entry.index],
             Entry::Vacant(entry) => {
+                let value = default();
                 entry.v.keys.push(entry.key);
-                entry.v.values.push(default());
+                entry.v.values.push(value);
                 entry.v.values.last_mut().unwrap()
             }
         }
