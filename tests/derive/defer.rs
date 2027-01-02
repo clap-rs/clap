@@ -114,6 +114,32 @@ fn initialization_runs_once() {
 }
 
 #[test]
+fn local_arg_shadows_global_arg() {
+    #[derive(Parser)]
+    struct Cli {
+        #[arg(long, global = true)]
+        stage: Option<u32>,
+        #[command(subcommand)]
+        command: Cmd,
+    }
+
+    #[derive(Subcommand)]
+    #[command(defer = true)]
+    enum Cmd {
+        Clean {
+            #[arg(long)]
+            stage: Option<u32>,
+        },
+    }
+
+    Cli::command().build();
+
+    let cli = Cli::try_parse_from(["test", "clean", "--stage", "1"]).unwrap();
+    let Cmd::Clean { stage } = cli.command;
+    assert_eq!(stage, Some(1));
+}
+
+#[test]
 fn flattened_and_nested_subcommands() {
     #[derive(Parser)]
     #[command(defer = true)]
